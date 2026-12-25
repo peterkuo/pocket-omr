@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#225444">
+  <meta name="description" content="PocketOMR — free offline AR answer-strip grader for teachers. Print 8-up A4 strips with corner targets and mini seat QR codes, scan locally with zero uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PocketOMR">
+  <meta property="og:description" content="100% local offline AR answer-strip grader. 8 strips per A4, instant error heatmap, CSV export & shareable grading cards.">
+  <title>PocketOMR</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./qr-code.js"></script>
+  <script defer src="./omr-engine.js"></script>
+  <script defer src="./sheet-gen.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errBanner" class="err-banner" role="alert" hidden>
+    <span data-text="errBanner">Something went wrong locally. Your saved records are safe.</span>
+    <button id="errReloadBtn" type="button" data-text="errReload">Reload app</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appName">PocketOMR</strong>
+        <small class="ver-wrap" dir="ltr"><span id="version">v001 · Beta</span> <span class="byline">by TaiOne</span></small>
+      </div>
+      <div class="top-actions">
+        <button id="shareAppBtn" type="button" class="icon-btn" aria-label="Share app" data-text-aria="shareApp">↗</button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Workspace">
+      <button id="tabBtnScan" type="button" role="tab" aria-selected="true" aria-controls="panelScan" data-tab="scan" data-text="tabScan">Scan</button>
+      <button id="tabBtnKey" type="button" role="tab" aria-selected="false" aria-controls="panelKey" data-tab="key" data-text="tabKey">Key</button>
+      <button id="tabBtnClass" type="button" role="tab" aria-selected="false" aria-controls="panelClass" data-tab="class">
+        <span data-text="tabClass">Class</span> <span id="classCountBadge" class="badge">0</span>
+      </button>
+      <button id="tabBtnPrint" type="button" role="tab" aria-selected="false" aria-controls="panelPrint" data-tab="print" data-text="tabPrint">Print</button>
+    </nav>
+
+    <!-- SCAN PANEL (default landing: 1-second usable!) -->
+    <section id="panelScan" class="panel" role="tabpanel" aria-labelledby="tabBtnScan">
+      <div class="scan-stage">
+        <div class="viewport-wrap">
+          <video id="cameraVideo" playsinline muted hidden></video>
+          <canvas id="scanCanvas" width="960" height="420"></canvas>
+          <div id="guideOverlay" class="guide-overlay" aria-hidden="true">
+            <div class="guide-rect"></div>
+          </div>
+          <div id="statusPill" class="status-pill" role="status" aria-live="polite" data-text="statusIdle">Ready — point at a strip or run Demo</div>
+        </div>
+
+        <div class="action-bar primary-row">
+          <button id="btnToggleCam" type="button" class="btn-primary" data-text="startCamera">Open camera</button>
+          <button id="btnSound" type="button" class="btn-secondary" data-text="soundOn">Sound on</button>
+        </div>
+
+        <div class="action-bar secondary-row">
+          <button id="btnDemoOne" type="button" class="btn-chip" data-text="demoOne">Demo 1 strip</button>
+          <button id="btnDemoBatch" type="button" class="btn-chip" data-text="demoBatch">Demo 5 class</button>
+          <label class="btn-chip file-label" for="photoInput">
+            <span data-text="uploadPhoto">Grade photo</span>
+            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+          </label>
+        </div>
+
+        <p id="camNotice" class="hint-text" data-text="camHint">Align all 4 corner targets inside the frame. 2 matching frames lock in automatically.</p>
+      </div>
+
+      <!-- Last scanned result / Duplicate action / Seat override -->
+      <div id="lastScanCard" class="card last-scan" hidden>
+        <div class="last-scan-head">
+          <div class="seat-edit">
+            <label for="lastSeatInput" data-text="overrideSeat">Seat #</label>
+            <input id="lastSeatInput" type="text" maxlength="6" inputmode="numeric" placeholder="01">
+          </div>
+          <div class="score-chip" dir="ltr"><strong id="lastScoreVal">0</strong><span id="lastScoreMax">/100</span></div>
+        </div>
+        <div id="dupActionRow" class="dup-row" hidden>
+          <button id="btnUpdateDup" type="button" class="btn-warn" data-text="updateExisting">Overwrite</button>
+          <button id="btnSkipDup" type="button" class="btn-secondary" data-text="skipDup">Next strip</button>
+        </div>
+        <div id="reviewStripWrap" class="review-wrap" hidden>
+          <div class="review-head">
+            <strong data-text="reviewTitle">Quick Review</strong>
+            <span id="reviewHintText" data-text="reviewHint">Tap to confirm unclear or blank marks:</span>
+          </div>
+          <div id="reviewRows" class="review-rows"></div>
+        </div>
+        <div class="last-scan-foot">
+          <button id="btnLastDetail" type="button" class="btn-secondary" data-text="shareCardBtn">Share grading card</button>
+          <button id="btnOpenClass" type="button" class="btn-chip" data-text="tabClass">Class</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANSWER KEY PANEL -->
+    <section id="panelKey" class="panel" role="tabpanel" aria-labelledby="tabBtnKey" hidden>
+      <div class="card">
+        <div class="form-grid">
+          <label class="field span-2">
+            <span data-text="examTitleLabel">Exam title</span>
+            <input id="examTitleInput" type="text" maxlength="40" placeholder="Unit 3 Quiz">
+          </label>
+          <label class="field">
+            <span data-text="questionCountLabel">Questions</span>
+            <select id="numQSelect">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-text="maxScoreLabel">Total pts</span>
+            <input id="maxScoreInput" type="number" min="5" max="1000" step="5" value="100">
+          </label>
+        </div>
+        <div class="key-toolbar">
+          <span id="ptsPerQLabel" class="muted">10 pt/q</span>
+          <div class="inline-actions">
+            <label class="btn-chip file-label" for="keyPhotoInput">
+              <span data-text="scanKeyBtn">Scan key photo</span>
+              <input id="keyPhotoInput" type="file" accept="image/*" capture="environment" hidden>
+            </label>
+            <button id="btnResetKey" type="button" class="btn-chip" data-text="presetDemoKey">Reset sample key</button>
+          </div>
+        </div>
+        <p class="hint-text" data-text="keyGuide">Tap choices to set the answer key, or scan a teacher KEY strip.</p>
+        <div id="answerKeyGrid" class="key-grid"></div>
+        <div class="panel-cta">
+          <button id="btnGoScan" type="button" class="btn-primary" data-text="startGradingBtn">Start grading →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLASS RESULTS & ERROR HEATMAP PANEL -->
+    <section id="panelClass" class="panel" role="tabpanel" aria-labelledby="tabBtnClass" hidden>
+      <div class="stats-grid">
+        <div class="stat-box"><small data-text="statCount">Graded</small><strong id="statCountVal" dir="ltr">0</strong></div>
+        <div class="stat-box"><small data-text="statAvg">Avg</small><strong id="statAvgVal" dir="ltr">—</strong></div>
+        <div class="stat-box"><small data-text="statHigh">High</small><strong id="statHighVal" dir="ltr">—</strong></div>
+        <div class="stat-box"><small data-text="statLow">Low</small><strong id="statLowVal" dir="ltr">—</strong></div>
+        <div class="stat-box warn"><small data-text="statReview">Review</small><strong id="statReviewVal" dir="ltr">0</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 data-text="heatmapTitle">Question Error Heatmap</h2>
+          <div class="inline-actions">
+            <button id="btnExportCsv" type="button" class="btn-primary" data-text="exportCsv">Export CSV</button>
+            <button id="btnBackupJson" type="button" class="btn-chip" data-text="backupJson">Backup JSON</button>
+            <button id="btnClearAll" type="button" class="btn-danger-ghost" data-text="clearAll">Clear all</button>
+          </div>
+        </div>
+        <div id="heatmapList" class="heatmap-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 data-text="studentsTitle">Student Records</h2>
+          <div class="inline-actions">
+            <button id="btnSortSeat" type="button" class="btn-chip active" data-text="sortSeat">By seat</button>
+            <button id="btnSortScore" type="button" class="btn-chip" data-text="sortScore">By score</button>
+          </div>
+        </div>
+        <div id="studentList" class="student-list"></div>
+      </div>
+    </section>
+
+    <!-- PRINT STRIP GENERATOR PANEL -->
+    <section id="panelPrint" class="panel" role="tabpanel" aria-labelledby="tabBtnPrint" hidden>
+      <div class="card">
+        <h2 data-text="printTitle">Print Strips</h2>
+        <p class="hint-text" data-text="printDesc">Generate 1:1 A4 sheets (8 strips per page) with corner targets and mini seat QR codes, or a header PNG to paste on worksheets.</p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span data-text="printStartSeat">Start seat #</span>
+            <input id="printStartInput" type="number" min="1" max="99" value="1">
+          </label>
+          <label class="field">
+            <span data-text="printCount">Strip count</span>
+            <select id="printCountSelect">
+              <option value="8" selected>8 (1 page)</option>
+              <option value="16">16 (2 pages)</option>
+              <option value="24">24 (3 pages)</option>
+              <option value="32">32 (4 pages)</option>
+              <option value="40">40 (5 pages)</option>
+            </select>
+          </label>
+          <label class="check-field span-2">
+            <input id="printBlankCheck" type="checkbox">
+            <span data-text="printBlankSeats">Blank seats (student writes #)</span>
+          </label>
+          <label class="check-field span-2">
+            <input id="printKeyCheck" type="checkbox" checked>
+            <span data-text="printIncludeKey">Include teacher KEY strip first</span>
+          </label>
+        </div>
+
+        <div class="preview-box">
+          <small data-text="printPreviewLabel">Live strip preview</small>
+          <canvas id="printPreviewCanvas" width="980" height="170"></canvas>
+        </div>
+
+        <div class="action-bar primary-row">
+          <button id="btnDownloadPdf" type="button" class="btn-primary" data-text="printPdfBtn">Download A4 PDF (8/page)</button>
+          <button id="btnDownloadPng" type="button" class="btn-secondary" data-text="printPngBtn">Download Header PNG</button>
+        </div>
+        <p class="hint-text" data-text="printScaleTip">Print at 100% Actual Size (do not fit to page). 2B pencil or dark pen works best.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- STUDENT DETAIL / PARENT SHARE CARD MODAL -->
+  <dialog id="detailDialog" class="modal" aria-labelledby="detailHeading">
+    <form method="dialog" class="modal-head">
+      <h2 id="detailHeading" data-text="detailTitle">Student Detail</h2>
+      <button id="closeDetailBtn" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div id="detailMeta" class="detail-meta"></div>
+    <canvas id="parentCardCanvas" width="1080" height="640"></canvas>
+    <p class="hint-text" data-text="regradeHint">Tap any bubble to adjust and recalculate score.</p>
+    <div id="detailGrid" class="key-grid compact"></div>
+    <div class="action-bar primary-row">
+      <button id="btnShareCard" type="button" class="btn-primary" data-text="shareCardBtn">Share grading card</button>
+      <button id="btnDownloadCard" type="button" class="btn-secondary" data-text="downloadCardBtn">Download PNG</button>
+    </div>
+    <div class="detail-foot">
+      <button id="btnDeleteRecord" type="button" class="btn-danger-ghost" data-text="deleteRecord">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- HELP & OFFLINE DOWNLOAD DIALOG -->
+  <dialog id="helpDialog" class="modal" aria-labelledby="guide">
+    <form method="dialog" class="modal-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <section class="help-section">
+      <h3 data-text="helpPrivacyTitle">100% Local &amp; Zero Upload</h3>
+      <p data-rich="helpPrivacyBody"></p>
+      <h3 data-text="helpWorkflowTitle">3-Step Classroom Workflow</h3>
+      <p data-rich="helpWorkflowBody"></p>
+      <h3 data-text="helpTipsTitle">Best Scanning Results</h3>
+      <p data-rich="helpTipsBody"></p>
+    </section>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="pocket-omr.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer class="help-foot">
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      <a class="more-apps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="helpOtherApps">Explore more apps by TaiOne ↗</a>
+    </footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" type="button" data-text="undo" hidden>Undo</button>
+  </div>
+</body>
+</html>
