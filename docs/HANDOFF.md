@@ -39,7 +39,15 @@ node tools/preview.mjs
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 - 擁有者：`peterkuo`（公開儲存庫 `peterkuo/pocket-omr`，分支 `main`，Pages 來源 `main /`）
 - 正式網址：`https://peterkuo.github.io/pocket-omr/`
-- 發布狀態：施工驗收中（完成後回填 commit SHA、Pages 部署與清單登記結果）。
+- **目前狀態（2026-12-25 15:12 +08:00）**：
+  - 本機 Git 已提交於乾淨 `main`（初版 commit `26b5522`，含 `offline.html`）。
+  - Local 測試清單已執行 `catalog.mjs --add pocket-omr PocketOMR` 登記（`4417` 服務目前未啟動，啟動後執行 `catalog.mjs --refresh` 即可看到）。
+  - **外部暫時阻礙**：執行 `gh repo create peterkuo/pocket-omr` 遭 GitHub 次級頻率限制（`You have created too many repositories, too quickly. Please try again later.`），原因為同波兄弟專案於 `07:00:49Z`–`07:03:47Z` 連續建立 10 個新 repo（第 1 個為 `booth-caliper`）。
+  - **待解除後一鍵續完步驟**：
+    1. 取得 `pocket-omr` 鎖：`node C:\projects\webApp\webapp-kit\tools\lock.mjs acquire pocket-omr <id> "Publish pocket-omr" 30`
+    2. 建庫推送並啟用 Pages：`gh repo create peterkuo/pocket-omr --public --source=. --remote=origin --description "100% local offline AR answer-strip grader for teachers (8-up A4 PDF, QR seat tags, error heatmap, CSV & grading cards)." --homepage "https://peterkuo.github.io/pocket-omr/" --push` 及 `gh api -X POST repos/peterkuo/pocket-omr/pages -f "source[branch]=main" -f "source[path]=/"`
+    3. 等 Pages 上線核對 `https://peterkuo.github.io/pocket-omr/`、`version.js`、`offline.html`，釋放 `pocket-omr` 鎖。
+    4. 取得 `webApps` 鎖（`lock.mjs acquire webApps <id> "Register pocket-omr v001 Beta" 120`），`git pull --rebase`，依 `data-version-file data-beta` 格式新增 `pocket-omr` 一筆（18 語系 `appN` / `summaryN`、README、verify.mjs），驗證並發布，完成後立即釋放鎖。
 
 ## 已測項目與結果、實機待測項目
 - **已完成自動化驗收（2026-12-25）**：
