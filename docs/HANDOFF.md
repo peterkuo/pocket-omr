@@ -60,3 +60,9 @@ node tools/preview.mjs
 ## 已知限制與下一步
 - 區網 HTTP 預覽無法開啟即時鏡頭（瀏覽器安全限制），手機實機掃描請直接開正式 HTTPS Pages 網址或改用「匯入照片」。
 - 若未來轉正（移除 Beta）：視回饋補齊其餘 15 語系專業文案、增加自訂題組保存與班級座號姓名本地對照（去識別化匯出選擇）、強化低光源/極端斜角偵測。
+
+## 補推與公開上架紀錄（2026-12-26）
+- **GitHub 儲存庫**：[peterkuo/pocket-omr](https://github.com/peterkuo/pocket-omr)（public，`main`）
+- **正式網址 / Pages**：[https://peterkuo.github.io/pocket-omr/](https://peterkuo.github.io/pocket-omr/)（`main` / `/` 已啟用）
+- **交付版本**：`v001`（程式提交 `9a963913a181a20fcc40a73203f06e39989ac3f2`，純交接紀錄不升版）
+- **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
