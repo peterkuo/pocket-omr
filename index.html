@@ -36,7 +36,7 @@
     <header class="topbar">
       <div class="brand">
         <strong id="appTitle" data-text="appName">PocketOMR</strong>
-        <small class="ver-wrap" dir="ltr"><span id="version">v001 · Beta</span> <span class="byline">by TaiOne</span></small>
+        <small class="ver-wrap" dir="ltr"><span id="version">v002 · Beta</span> <span class="byline">by TaiOne</span></small>
       </div>
       <div class="top-actions">
         <button id="shareAppBtn" type="button" class="icon-btn" aria-label="Share app" data-text-aria="shareApp">↗</button>
@@ -57,6 +57,14 @@
     <!-- SCAN PANEL (default landing: 1-second usable!) -->
     <section id="panelScan" class="panel" role="tabpanel" aria-labelledby="tabBtnScan">
       <div class="scan-stage">
+        <div class="scan-top-strip">
+          <button id="examSpecBar" type="button" class="exam-spec-pill" title="Edit answer key">
+            <span id="examSpecText" class="exam-spec-text">Unit 3 Quiz · 10Q · 100 pts</span>
+            <span class="exam-spec-edit" data-text="switchKeyHint">Edit key</span>
+          </button>
+          <button id="btnSound" type="button" class="sound-pill" aria-pressed="true" data-text="soundOn">Sound on</button>
+        </div>
+
         <div class="viewport-wrap">
           <video id="cameraVideo" playsinline muted hidden></video>
           <canvas id="scanCanvas" width="960" height="420"></canvas>
@@ -68,16 +76,15 @@
 
         <div class="action-bar primary-row">
           <button id="btnToggleCam" type="button" class="btn-primary" data-text="startCamera">Open camera</button>
-          <button id="btnSound" type="button" class="btn-secondary" data-text="soundOn">Sound on</button>
+          <label class="btn-secondary file-label" for="photoInput">
+            <span data-text="uploadPhoto">Grade photo</span>
+            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+          </label>
         </div>
 
         <div class="action-bar secondary-row">
           <button id="btnDemoOne" type="button" class="btn-chip" data-text="demoOne">Demo 1 strip</button>
           <button id="btnDemoBatch" type="button" class="btn-chip" data-text="demoBatch">Demo 5 class</button>
-          <label class="btn-chip file-label" for="photoInput">
-            <span data-text="uploadPhoto">Grade photo</span>
-            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
-          </label>
         </div>
 
         <p id="camNotice" class="hint-text" data-text="camHint">Align all 4 corner targets inside the frame. 2 matching frames lock in automatically.</p>
@@ -166,7 +173,10 @@
           <div class="inline-actions">
             <button id="btnExportCsv" type="button" class="btn-primary" data-text="exportCsv">Export CSV</button>
             <button id="btnBackupJson" type="button" class="btn-chip" data-text="backupJson">Backup JSON</button>
-            <button id="btnClearAll" type="button" class="btn-danger-ghost" data-text="clearAll">Clear all</button>
+            <label class="btn-chip file-label" for="restoreJsonInput">
+              <span data-text="restoreJson">Restore JSON</span>
+              <input id="restoreJsonInput" type="file" accept=".json,application/json" hidden>
+            </label>
           </div>
         </div>
         <div id="heatmapList" class="heatmap-list"></div>
@@ -181,6 +191,11 @@
           </div>
         </div>
         <div id="studentList" class="student-list"></div>
+      </div>
+
+      <div class="danger-zone">
+        <span class="muted" data-text="dangerZoneLabel">Data management</span>
+        <button id="btnClearAll" type="button" class="btn-danger-ghost" data-text="clearAll">Clear all</button>
       </div>
     </section>
 
@@ -290,7 +305,7 @@
     </footer>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden>
     <span id="toastText"></span>
     <button id="toastUndoBtn" type="button" data-text="undo" hidden>Undo</button>
   </div>

@@ -17,7 +17,7 @@
 - `omr-engine.js`：單一座標來源（`196×34mm` / `980×170px`）、積分圖自適應二值化、四角靶心偵測、DLT Homography 透視校正、180° 自動轉正、相對灰階濃度判定、AR 疊圖繪製。
 - `sheet-gen.js`：答題條繪製、頁首 PNG、A4 8 條多頁 PDF 1.4 生成器、合成相機示範影像生成器、家長批改圖卡 PNG 生成器。
 - `locales.js`：18 語系外框＋完整英／繁中／簡中領域字串。
-- `version.js`：`const RELEASE = 'v001';`（頁首顯示 `v001 · Beta`）。
+- `version.js`：`const RELEASE = 'v002';`（頁首顯示 `v002 · Beta`）。
 - 資料保存：`localStorage`（`pocket-omr.data.v1`、`pocket-omr.language`），`schemaVersion: 1`，含 `try/catch` 與縮圖上限保護，零雲端上傳。
 
 ## 單檔離線版產生與驗收、授權和素材來源
@@ -66,3 +66,23 @@ node tools/preview.mjs
 - **正式網址 / Pages**：[https://peterkuo.github.io/pocket-omr/](https://peterkuo.github.io/pocket-omr/)（`main` / `/` 已啟用）
 - **交付版本**：`v001`（程式提交 `9a963913a181a20fcc40a73203f06e39989ac3f2`，純交接紀錄不升版）
 - **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
+
+## v002 修繕紀錄（2026-12-26，依 `docs/REVIEW.md` Top 3 與關鍵 Bug）
+- **版本**：`v001` → `v002`（已執行 `node tools/offline.mjs` 重建離線單檔 `offline.html`）。
+- **Bug 修復與狀態同步**：
+  1. 抽出純 AR 視口渲染函式 `renderScanViewport`，修正 `#btnDemoBatch` 迴圈尾端重呼 `processCanvasFrame` 導致必跳座號 `#05` 假重複警告之 Bug。
+  2. 強化示範資料保護：每筆紀錄標註 `isDemo`，若偵測到已有真實學生紀錄，點擊示範改用虛擬高座號 `#91–#95`（並 Toast 提示），絕不覆蓋真實 `01–05` 號成績。
+  3. `currentWarpCache` 改保存乾淨底片 `warpedRGBA` 與 `layout`，並於 Quick Review、明細調整與解答 Key 變更／掃描後即時重繪批改圖卡與縮圖（`rebuildGradedAssets`），同步刷新 `#lastScanCard`。
+  4. 明細彈窗 `#detailGrid` 每題補上「留白 (`—`)」按鈕；`#lastSeatInput` 改為純數字格式化並檢查防撞號；`sheet-gen.js` 家長圖卡右下角改動態讀取 `RELEASE`。
+- **首屏 80/20 重整與體驗**：
+  1. 將 `#btnSound` 移出 `.primary-row`，與新增的單行可點擊考卷規格膠囊 `#examSpecBar`（點擊直達解答頁）並置於掃描區頂列；主列對齊「開啟鏡頭＋匯入照片」，次列收斂為 2 顆示範鈕。
+  2. 顯示 Demo 或靜態照片批改結果時自動隱藏 `#guideOverlay` 暗角虛線框。
+- **備份閉環、防誤觸與基準合規**：
+  1. `#panelClass` 補上「還原 JSON (`#restoreJsonInput`)」，含 `schemaVersion` 與欄位驗證且支援 1 鍵 Undo。
+  2. 將 `#btnClearAll` 隔離移至頁面最底部的 `.danger-zone`；單筆刪除 `#btnDeleteRecord` 補齊 Undo 復原（R099）。
+  3. `#toast` 補齊 `popover="manual"` Top Layer 支援（R098）；`locales.js` 同步補齊 18 語系（英／繁中／簡中完整翻譯＋其餘語系乾淨 fallback）。
+- **自動化驗收結果**：
+  - `node --check`（`app.js`、`sheet-gen.js`、`locales.js`）：PASS
+  - `node --test tools/verify.mjs`：**18/18 PASS**
+  - `stability-lint pocket-omr`：**PASS（0 error, 0 warn）**
+  - `stability-smoke pocket-omr`：**PASS（5/5 gates）**

@@ -561,7 +561,8 @@
     ctx.font = '500 18px system-ui, sans-serif';
     ctx.fillText(labels.privacyNote, 72, H - 62);
     ctx.textAlign = 'right';
-    ctx.fillText('PocketOMR · v001 · Beta', W - 72, H - 62);
+    const ver = (typeof RELEASE !== 'undefined' && RELEASE) ? RELEASE : 'v002';
+    ctx.fillText(`PocketOMR · ${ver} · Beta`, W - 72, H - 62);
     return c;
   }
 

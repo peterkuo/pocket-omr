@@ -46,9 +46,9 @@ let pendingDuplicate = null;
 let activeRecordId = null;
 let lastScanRecordId = null;
 let demoCounter = 0;
-let undoSnapshot = null;
+let undoSnapshot = null; // { records, exam? }
 let toastTimer = null;
-let currentWarpCache = new Map(); // recordId -> HTMLCanvasElement (in-memory only, high-res)
+let currentWarpCache = new Map(); // recordId -> { warpedRGBA, layout, gradedCanvas }
 
 const language = el('language');
 const helpDialog = el('helpDialog');
@@ -169,15 +169,43 @@ function playChime(type) {
   } catch { /* ignore blocked audio */ }
 }
 
+function hideToast() {
+  const t = el('toast');
+  if (!t) return;
+  try {
+    if (typeof t.hidePopover === 'function' && t.matches(':popover-open')) t.hidePopover();
+  } catch { /* ignore */ }
+  t.hidden = true;
+}
+
 function showToast(text, withUndo) {
   clearTimeout(toastTimer);
+  const t = el('toast');
   el('toastText').textContent = text;
   el('toastUndoBtn').hidden = !withUndo;
-  el('toast').hidden = false;
+  t.hidden = false;
+  try {
+    if (typeof t.showPopover === 'function') t.showPopover();
+  } catch { /* fallback to fixed overlay */ }
   toastTimer = setTimeout(() => {
-    el('toast').hidden = true;
+    hideToast();
     if (!withUndo) undoSnapshot = null;
   }, withUndo ? 5500 : 1900);
+}
+
+function setGuideVisible(visible) {
+  const g = el('guideOverlay');
+  if (g) g.hidden = !visible;
+}
+
+function updateExamSpecBar() {
+  const node = el('examSpecText');
+  if (!node) return;
+  node.textContent = tr('examSpecSummary', {
+    title: state.exam.title,
+    n: state.exam.numQ,
+    max: state.exam.maxScore
+  });
 }
 
 function renderRichText(node, raw) {
@@ -220,6 +248,8 @@ function translateUI() {
   }
   el('btnToggleCam').textContent = isCameraActive ? tr('stopCamera') : tr('startCamera');
   el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
+  el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+  updateExamSpecBar();
   updatePointsPerQLabel();
   renderAnswerKey();
   renderClassPanel();
@@ -265,6 +295,7 @@ for (const id of ['tabBtnScan', 'tabBtnKey', 'tabBtnClass', 'tabBtnPrint']) {
 }
 el('btnGoScan').addEventListener('click', () => switchTab('scan'));
 el('btnOpenClass').addEventListener('click', () => switchTab('class'));
+el('examSpecBar').addEventListener('click', () => switchTab('key'));
 
 // Help & error banner
 el('help').onclick = () => helpDialog.showModal();
@@ -299,6 +330,7 @@ el('shareAppBtn').addEventListener('click', async () => {
 
 // Idle placeholder canvas artwork
 function drawIdleViewport() {
+  setGuideVisible(true);
   const canvas = el('scanCanvas');
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
@@ -371,6 +403,7 @@ function renderAnswerKey() {
 el('examTitleInput').addEventListener('input', () => {
   state.exam.title = el('examTitleInput').value.trim().slice(0, 40) || tr('examTitlePlaceholder');
   saveState();
+  updateExamSpecBar();
   renderPrintPreview();
 });
 
@@ -388,6 +421,7 @@ el('numQSelect').addEventListener('change', () => {
   }
   regradeAllRecords();
   saveState();
+  updateExamSpecBar();
   renderAnswerKey();
   renderPrintPreview();
   if (!isCameraActive && !lastScanRecordId) drawIdleViewport();
@@ -399,6 +433,7 @@ el('maxScoreInput').addEventListener('change', () => {
   el('maxScoreInput').value = String(v);
   regradeAllRecords();
   saveState();
+  updateExamSpecBar();
   updatePointsPerQLabel();
   renderClassPanel();
 });
@@ -412,6 +447,18 @@ el('btnResetKey').addEventListener('click', () => {
   showToast(tr('presetDemoKey'));
 });
 
+function rebuildGradedAssets(rec) {
+  const entry = currentWarpCache.get(rec.id);
+  if (!entry || !entry.warpedRGBA) return;
+  const layout = entry.layout && entry.layout.numQ === state.exam.numQ
+    ? entry.layout
+    : PocketOMR.getBubbleLayout(state.exam.numQ);
+  const { thumb, canvas } = makeGradedThumb(entry.warpedRGBA, layout, rec);
+  entry.layout = layout;
+  entry.gradedCanvas = canvas;
+  if (thumb) rec.thumb = thumb;
+}
+
 function regradeAllRecords() {
   for (const r of state.records) {
     const g = PocketOMR.gradeAnswers(r.answers, state.exam.answerKey, state.exam.maxScore);
@@ -424,8 +471,14 @@ function regradeAllRecords() {
       ambig: g.ambig,
       items: g.items
     });
+    rebuildGradedAssets(r);
   }
   updateClassBadge();
+  if (lastScanRecordId) renderLastScanCard();
+  if (detailDialog.open && activeRecordId) {
+    const activeRec = state.records.find(r => r.id === activeRecordId);
+    if (activeRec) renderDetailModal(activeRec);
+  }
 }
 
 function updateClassBadge() {
@@ -444,7 +497,7 @@ function makeGradedThumb(warpedRGBA, layout, grade) {
   return { thumb: tc.toDataURL('image/jpeg', 0.72), canvas: full };
 }
 
-function commitScan(scanResult, allowOverwrite) {
+function commitScan(scanResult, allowOverwrite, extraOpts) {
   if (scanResult.isKey) {
     const picked = scanResult.answers.map(a => (a >= 0 && a < 4 ? a : 0));
     state.exam.answerKey = picked;
@@ -474,7 +527,13 @@ function commitScan(scanResult, allowOverwrite) {
 
   const id = existing ? existing.id : 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   const { thumb, canvas } = makeGradedThumb(scanResult.warpedRGBA, scanResult.layout, grade);
-  if (canvas) currentWarpCache.set(id, canvas);
+  if (scanResult.warpedRGBA || canvas) {
+    currentWarpCache.set(id, {
+      warpedRGBA: scanResult.warpedRGBA || null,
+      layout: scanResult.layout || null,
+      gradedCanvas: canvas || null
+    });
+  }
 
   const rec = {
     id,
@@ -483,6 +542,7 @@ function commitScan(scanResult, allowOverwrite) {
     gradedAt: new Date().toISOString(),
     gradedDate: new Date().toLocaleDateString(activeLang() === 'zh-TW' ? 'zh-TW' : 'en-CA'),
     flipped: Boolean(scanResult.flipped),
+    isDemo: Boolean(extraOpts?.isDemo),
     thumb,
     ...grade
   };
@@ -556,6 +616,7 @@ function updateRecordAnswer(recordId, qIndex, choice) {
   rec.answers[qIndex] = choice;
   const g = PocketOMR.gradeAnswers(rec.answers, state.exam.answerKey, state.exam.maxScore);
   Object.assign(rec, g);
+  rebuildGradedAssets(rec);
   saveState();
   renderLastScanCard();
   renderClassPanel();
@@ -565,8 +626,14 @@ function updateRecordAnswer(recordId, qIndex, choice) {
 el('lastSeatInput').addEventListener('change', () => {
   const rec = state.records.find(r => r.id === lastScanRecordId);
   if (!rec) return;
-  const clean = el('lastSeatInput').value.replace(/[^A-Za-z0-9]/g, '').slice(0, 6);
-  rec.seat = clean ? (/^\d+$/.test(clean) ? clean.padStart(2, '0') : clean) : '';
+  const digits = el('lastSeatInput').value.replace(/\D/g, '').slice(0, 3);
+  const nextSeat = digits ? digits.padStart(2, '0') : '';
+  if (nextSeat && state.records.some(r => r.id !== rec.id && r.seat === nextSeat)) {
+    el('lastSeatInput').value = rec.seat;
+    showToast(tr('seatDuplicateToast', { seat: nextSeat }));
+    return;
+  }
+  rec.seat = nextSeat;
   el('lastSeatInput').value = rec.seat;
   saveState();
   renderClassPanel();
@@ -591,47 +658,21 @@ el('btnLastDetail').addEventListener('click', () => {
 el('btnSound').addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
+  el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
   saveState();
 });
 
-// Live Camera + 2-frame Consensus Engine
-function processCanvasFrame(sourceCanvas, isLive, isKeyScan) {
+// Pure AR viewport renderer (never mutates records or triggers duplicate checks)
+function renderScanViewport(sourceCanvas, result, scale, isKeyScan) {
   const W = sourceCanvas.width;
   const H = sourceCanvas.height;
-  // Working downscale max width 760 for snappy pure-JS scanning
-  const maxW = 760;
-  const scale = W > maxW ? maxW / W : 1;
-  const rw = Math.round(W * scale);
-  const rh = Math.round(H * scale);
-  const work = document.createElement('canvas');
-  work.width = rw;
-  work.height = rh;
-  const wctx = work.getContext('2d', { willReadFrequently: true });
-  wctx.drawImage(sourceCanvas, 0, 0, rw, rh);
-  const imgData = wctx.getImageData(0, 0, rw, rh);
-
-  const result = PocketOMR.analyzeImageData(imgData.data, rw, rh, state.exam.numQ, true);
-
-  // Render frame + live AR marks onto main viewport canvas
   const view = el('scanCanvas');
   view.width = W;
   view.height = H;
   const vctx = view.getContext('2d');
   vctx.drawImage(sourceCanvas, 0, 0, W, H);
+  if (!result || !result.found) return;
 
-  if (!result.found) {
-    consensusSig = '';
-    consensusCount = 0;
-    if (!isLive) {
-      setStatus(tr('statusNotFound'), 'bad');
-      playChime('warn');
-    } else {
-      setStatus(tr('statusSearching'));
-    }
-    return false;
-  }
-
-  // Draw AR quad border
   vctx.save();
   vctx.strokeStyle = result.isKey ? '#225444' : '#189e5c';
   vctx.lineWidth = Math.max(3, W * 0.004);
@@ -650,15 +691,48 @@ function processCanvasFrame(sourceCanvas, isLive, isKeyScan) {
   if (!result.isKey && !isKeyScan) {
     PocketOMR.drawARMarks(vctx, result.layout, grade, result.Hinv, 1 / scale, 1 / scale);
   }
+}
+
+// Live Camera + 2-frame Consensus Engine
+function processCanvasFrame(sourceCanvas, isLive, isKeyScan, extraOpts) {
+  const W = sourceCanvas.width;
+  const H = sourceCanvas.height;
+  // Working downscale max width 760 for snappy pure-JS scanning
+  const maxW = 760;
+  const scale = W > maxW ? maxW / W : 1;
+  const rw = Math.round(W * scale);
+  const rh = Math.round(H * scale);
+  const work = document.createElement('canvas');
+  work.width = rw;
+  work.height = rh;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  wctx.drawImage(sourceCanvas, 0, 0, rw, rh);
+  const imgData = wctx.getImageData(0, 0, rw, rh);
+
+  const result = PocketOMR.analyzeImageData(imgData.data, rw, rh, state.exam.numQ, true);
+  renderScanViewport(sourceCanvas, result, scale, isKeyScan);
+  if (!isLive) setGuideVisible(false);
+
+  if (!result.found) {
+    consensusSig = '';
+    consensusCount = 0;
+    if (!isLive) {
+      setStatus(tr('statusNotFound'), 'bad');
+      playChime('warn');
+    } else {
+      setStatus(tr('statusSearching'));
+    }
+    return false;
+  }
 
   if (isKeyScan) {
     result.isKey = true;
-    commitScan(result, true);
+    commitScan(result, true, extraOpts);
     return true;
   }
 
   if (!isLive) {
-    commitScan(result, false);
+    commitScan(result, Boolean(extraOpts?.allowOverwrite), extraOpts);
     return true;
   }
 
@@ -678,7 +752,7 @@ function processCanvasFrame(sourceCanvas, isLive, isKeyScan) {
     lastLockedSig = sig;
     lastLockedAt = now;
     consensusCount = 0;
-    commitScan(result, false);
+    commitScan(result, false, extraOpts);
   } else {
     setStatus(tr('statusLocking', { n: consensusCount }));
   }
@@ -695,7 +769,7 @@ function stopCamera() {
   const vid = el('cameraVideo');
   vid.srcObject = null;
   el('btnToggleCam').textContent = tr('startCamera');
-  el('guideOverlay').style.display = '';
+  setGuideVisible(!lastScanRecordId);
 }
 
 async function startCamera() {
@@ -720,6 +794,7 @@ async function startCamera() {
     isCameraActive = true;
     consensusSig = '';
     consensusCount = 0;
+    setGuideVisible(true);
     el('btnToggleCam').textContent = tr('stopCamera');
     setStatus(tr('statusSearching'));
 
@@ -780,10 +855,10 @@ el('keyPhotoInput').addEventListener('change', e => {
 });
 
 // Realistic Sample / Demo Mode (feeds real synthetic tilted/shadowed frames through PocketOMR!)
-function buildDemoStudent(idx) {
+function buildDemoStudent(idx, seatOffset) {
   const key = state.exam.answerKey;
   const n = state.exam.numQ;
-  const seat = idx + 1;
+  const seat = Math.min(99, (seatOffset || 0) + (idx % 5) + 1);
   const ans = key.slice();
   const trapQ = Math.min(n - 1, Math.floor(n * 0.5)); // deliberate class misconception question
   const trapChoice = (key[trapQ] + 1) % 4;
@@ -817,7 +892,9 @@ function buildDemoStudent(idx) {
 
 el('btnDemoOne').addEventListener('click', () => {
   if (isCameraActive) stopCamera();
-  const spec = buildDemoStudent(demoCounter++);
+  const hasReal = state.records.some(r => !r.isDemo);
+  const offset = hasReal ? 90 : 0;
+  const spec = buildDemoStudent(demoCounter++, offset);
   const frame = PocketSheet.generateSyntheticExamFrame({
     numQ: state.exam.numQ,
     seatNum: spec.seatNum,
@@ -829,14 +906,19 @@ el('btnDemoOne').addEventListener('click', () => {
     upsideDown: spec.upsideDown,
     shadow: true
   });
-  processCanvasFrame(frame, false, false);
+  processCanvasFrame(frame, false, false, { isDemo: true, allowOverwrite: true });
+  if (hasReal) showToast(tr('demoProtectedToast', { range: String(spec.seatNum).padStart(2, '0') }));
 });
 
 el('btnDemoBatch').addEventListener('click', () => {
   if (isCameraActive) stopCamera();
+  const hasReal = state.records.some(r => !r.isDemo);
+  const offset = hasReal ? 90 : 0;
   let lastFrame = null;
+  let lastRes = null;
+  let lastScale = 1;
   for (let i = 0; i < 5; i++) {
-    const spec = buildDemoStudent(i);
+    const spec = buildDemoStudent(i, offset);
     const frame = PocketSheet.generateSyntheticExamFrame({
       numQ: state.exam.numQ,
       seatNum: spec.seatNum,
@@ -848,22 +930,32 @@ el('btnDemoBatch').addEventListener('click', () => {
       upsideDown: spec.upsideDown,
       shadow: true
     });
+    const maxW = 760;
+    const scale = frame.width > maxW ? maxW / frame.width : 1;
     const work = document.createElement('canvas');
-    work.width = 760;
-    work.height = Math.round(frame.height * (760 / frame.width));
+    work.width = Math.round(frame.width * scale);
+    work.height = Math.round(frame.height * scale);
     work.getContext('2d').drawImage(frame, 0, 0, work.width, work.height);
     const imgData = work.getContext('2d').getImageData(0, 0, work.width, work.height);
     const res = PocketOMR.analyzeImageData(imgData.data, work.width, work.height, state.exam.numQ, true);
     if (res.found) {
-      commitScan(res, true);
+      commitScan(res, true, { isDemo: true });
+      lastFrame = frame;
+      lastRes = res;
+      lastScale = scale;
     }
-    lastFrame = frame;
   }
   demoCounter = Math.max(demoCounter, 5);
-  if (lastFrame) processCanvasFrame(lastFrame, false, false);
-  // Show the latest student card and switch focus or keep AR visible
+  if (lastFrame && lastRes) {
+    renderScanViewport(lastFrame, lastRes, lastScale, false);
+    setGuideVisible(false);
+  }
   renderClassPanel();
-  showToast(tr('statCount') + ': ' + state.records.length);
+  if (hasReal) {
+    showToast(tr('demoProtectedToast', { range: '91–95' }));
+  } else {
+    showToast(tr('statCount') + ': ' + state.records.length);
+  }
 });
 
 // Class Panel: Stats + Error Heatmap + Student Table
@@ -1049,25 +1141,92 @@ el('btnBackupJson').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 });
 
+el('restoreJsonInput').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (!parsed || parsed.schemaVersion !== SCHEMA_VERSION || !parsed.exam || !Array.isArray(parsed.records)) {
+        showToast(tr('invalidBackupToast'));
+        return;
+      }
+      const numQ = [5, 10, 15, 20].includes(Number(parsed.exam.numQ)) ? Number(parsed.exam.numQ) : 10;
+      const key = Array.isArray(parsed.exam.answerKey) && parsed.exam.answerKey.length === numQ
+        ? parsed.exam.answerKey.map(v => (v >= 0 && v < 4 ? v : 0))
+        : defaultKeyFor(numQ);
+      const cleanRecords = parsed.records
+        .filter(r => r && typeof r.id === 'string' && Array.isArray(r.answers))
+        .map(r => {
+          const answers = r.answers.slice(0, numQ).map(a => (a >= -2 && a <= 3 ? a : -1));
+          while (answers.length < numQ) answers.push(-1);
+          return {
+            id: r.id,
+            seat: String(r.seat || '').slice(0, 6),
+            answers,
+            gradedAt: typeof r.gradedAt === 'string' ? r.gradedAt : new Date().toISOString(),
+            gradedDate: typeof r.gradedDate === 'string' ? r.gradedDate : '',
+            flipped: Boolean(r.flipped),
+            isDemo: Boolean(r.isDemo),
+            thumb: typeof r.thumb === 'string' ? r.thumb : ''
+          };
+        });
+
+      undoSnapshot = {
+        exam: { ...state.exam, answerKey: state.exam.answerKey.slice() },
+        records: state.records.slice()
+      };
+      state.exam = {
+        title: String(parsed.exam.title || DEFAULT_EXAM.title).slice(0, 40),
+        numQ,
+        maxScore: Math.max(5, Math.min(1000, Number(parsed.exam.maxScore) || 100)),
+        answerKey: key
+      };
+      state.records = cleanRecords;
+      lastScanRecordId = cleanRecords.length ? cleanRecords[cleanRecords.length - 1].id : null;
+      currentWarpCache.clear();
+      regradeAllRecords();
+      saveState();
+      updateExamSpecBar();
+      renderAnswerKey();
+      renderClassPanel();
+      renderPrintPreview();
+      showToast(tr('restoredBackupToast', { n: state.records.length }), true);
+    } catch {
+      showToast(tr('invalidBackupToast'));
+    }
+  };
+  reader.readAsText(file);
+});
+
 el('btnClearAll').addEventListener('click', () => {
   if (!state.records.length) { showToast(tr('noRecordsToast')); return; }
-  undoSnapshot = state.records.slice();
+  undoSnapshot = { records: state.records.slice(), exam: null };
   state.records = [];
   lastScanRecordId = null;
-  currentWarpCache.clear();
   saveState();
   renderLastScanCard();
   renderClassPanel();
+  if (!isCameraActive) drawIdleViewport();
   showToast(tr('clearedToast'), true);
 });
 
 el('toastUndoBtn').addEventListener('click', () => {
   if (!undoSnapshot) return;
-  state.records = undoSnapshot;
+  if (undoSnapshot.exam) {
+    state.exam = undoSnapshot.exam;
+    updateExamSpecBar();
+    renderAnswerKey();
+    renderPrintPreview();
+  }
+  state.records = undoSnapshot.records;
   undoSnapshot = null;
   saveState();
+  renderLastScanCard();
   renderClassPanel();
-  el('toast').hidden = true;
+  hideToast();
   showToast(tr('restoredToast'));
 });
 
@@ -1098,9 +1257,10 @@ function renderDetailModal(rec) {
   activeRecordId = rec.id;
   el('detailMeta').textContent = `${rec.seat ? '#' + rec.seat : tr('unassignedSeat')} · ${rec.score} / ${rec.maxScore}`;
 
-  const cached = currentWarpCache.get(rec.id);
-  if (cached) {
-    drawParentCard(rec, cached);
+  const cachedEntry = currentWarpCache.get(rec.id);
+  const cachedCanvas = cachedEntry?.gradedCanvas || null;
+  if (cachedCanvas) {
+    drawParentCard(rec, cachedCanvas);
   } else if (rec.thumb) {
     const img = new Image();
     img.onload = () => drawParentCard(rec, img);
@@ -1127,6 +1287,14 @@ function renderDetailModal(rec) {
       btn.addEventListener('click', () => updateRecordAnswer(rec.id, i, c));
       row.append(btn);
     }
+    const blankBtn = document.createElement('button');
+    blankBtn.type = 'button';
+    blankBtn.className = 'opt-btn' + (rec.answers[i] === -1 ? ' picked' : '');
+    blankBtn.textContent = '—';
+    blankBtn.setAttribute('aria-label', tr('clearBtn'));
+    blankBtn.title = tr('clearBtn');
+    blankBtn.addEventListener('click', () => updateRecordAnswer(rec.id, i, -1));
+    row.append(blankBtn);
     const tag = document.createElement('span');
     tag.className = 'ans-tag';
     tag.textContent = PocketOMR.CHOICES[state.exam.answerKey[i]];
@@ -1171,13 +1339,17 @@ el('btnShareCard').addEventListener('click', async () => {
 
 el('btnDeleteRecord').addEventListener('click', () => {
   if (!activeRecordId) return;
+  const target = state.records.find(r => r.id === activeRecordId);
+  if (!target) return;
+  undoSnapshot = { records: state.records.slice(), exam: null };
+  const seatDisp = target.seat || '--';
   state.records = state.records.filter(r => r.id !== activeRecordId);
   if (lastScanRecordId === activeRecordId) lastScanRecordId = null;
-  currentWarpCache.delete(activeRecordId);
   saveState();
   detailDialog.close();
   renderLastScanCard();
   renderClassPanel();
+  showToast(tr('deletedRecordToast', { seat: seatDisp }), true);
 });
 
 // Print Strip Generator Panel
