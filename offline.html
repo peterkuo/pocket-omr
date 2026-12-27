@@ -43,6 +43,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
 body {
   min-height: 100vh;
@@ -804,7 +805,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
     <header class="topbar">
       <div class="brand">
         <strong id="appTitle" data-text="appName">PocketOMR</strong>
-        <small class="ver-wrap" dir="ltr"><span id="version">v002 · Beta</span> <span class="byline">by TaiOne</span></small>
+        <small class="ver-wrap" dir="ltr"><span id="version">v003 · Beta</span> <span class="byline">by TaiOne</span></small>
       </div>
       <div class="top-actions">
         <button id="shareAppBtn" type="button" class="icon-btn" aria-label="Share app" data-text-aria="shareApp">↗</button>
@@ -868,7 +869,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
           <div class="score-chip" dir="ltr"><strong id="lastScoreVal">0</strong><span id="lastScoreMax">/100</span></div>
         </div>
         <div id="dupActionRow" class="dup-row" hidden>
-          <button id="btnUpdateDup" type="button" class="btn-warn" data-text="updateExisting">Overwrite</button>
+          <button id="btnUpdateDup" type="button" class="btn-warn">Overwrite</button>
           <button id="btnSkipDup" type="button" class="btn-secondary" data-text="skipDup">Next strip</button>
         </div>
         <div id="reviewStripWrap" class="review-wrap" hidden>
@@ -1078,7 +1079,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndoBtn" type="button" data-text="undo" hidden>Undo</button>
   </div>
 <script>
-const RELEASE = 'v002';
+const RELEASE = 'v003';
 </script>
 <script>
 'use strict';
@@ -4051,6 +4052,9 @@ function translateUI() {
   el('btnToggleCam').textContent = isCameraActive ? tr('stopCamera') : tr('startCamera');
   el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
   el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+  el('btnUpdateDup').textContent = pendingDuplicate?.scanResult
+    ? tr('updateExisting', { seat: pendingDuplicate.scanResult.seat })
+    : tr('updateExisting').replace(/\s*#?\{seat\}/g, '').trim();
   updateExamSpecBar();
   updatePointsPerQLabel();
   renderAnswerKey();

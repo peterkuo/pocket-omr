@@ -1,0 +1,5246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#225444">
+  <meta name="description" content="PocketOMR — free offline AR answer-strip grader for teachers. Print 8-up A4 strips with corner targets and mini seat QR codes, scan locally with zero uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PocketOMR">
+  <meta property="og:description" content="100% local offline AR answer-strip grader. 8 strips per A4, instant error heatmap, CSV export & shareable grading cards.">
+  <title>PocketOMR</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f1ea;
+  --surface: #fffdf8;
+  --surface-alt: #ebe7dc;
+  --ink: #24302a;
+  --muted: #5b665f;
+  --accent: #225444;
+  --accent-ink: #ffffff;
+  --ok: #1f7a4c;
+  --bad: #b8322f;
+  --warn: #b46d0d;
+  --warn-bg: #fbf2df;
+  --line: #dcd8cc;
+  --radius: 14px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 5svh, 64px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 24px; }
+}
+@media (min-width: 768px) {
+  :root { --top-gap: 20px; }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right, 0px))
+           max(20px, env(safe-area-inset-bottom, 0px))
+           max(14px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.err-banner {
+  width: min(100%, 58rem);
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #fdeaea;
+  border: 1px solid #e7b5b4;
+  color: #7d1f1d;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.err-banner[hidden] { display: none; }
+
+.shell {
+  width: min(100%, 58rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.brand strong {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ver-wrap {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+  cursor: text;
+}
+.ver-wrap .byline { opacity: 0.85; }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+/* Controls */
+button, select, input, #offline, .file-label {
+  font: inherit;
+  color: inherit;
+  border-radius: 11px;
+  min-height: var(--tap-min);
+}
+button, .file-label {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  transition: filter 0.12s, background 0.12s;
+}
+button:active, .file-label:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.icon-btn {
+  min-width: var(--tap-min);
+  padding: 0 10px;
+  background: var(--surface-alt);
+  border-color: transparent;
+}
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 10.5rem;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  padding: 6px 8px;
+  font-size: 0.92rem;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.btn-secondary {
+  background: var(--surface-alt);
+  border-color: var(--line);
+}
+.btn-chip {
+  background: var(--surface);
+  border-color: var(--line);
+  font-size: 0.88rem;
+  padding: 8px 11px;
+}
+.btn-chip.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.btn-warn {
+  background: var(--warn);
+  color: #fff;
+  border-color: var(--warn);
+}
+.btn-danger-ghost {
+  background: transparent;
+  border-color: #dec0be;
+  color: var(--bad);
+  font-size: 0.88rem;
+}
+.file-label { position: relative; }
+
+/* Navigation tabs */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+}
+.tabs button {
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 0.94rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.badge {
+  display: inline-block;
+  min-width: 1.35em;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel[hidden] { display: none; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.card h2 { margin: 0; font-size: 1.05rem; }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inline-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.hint-text { margin: 0; font-size: 0.88rem; color: var(--muted); }
+.muted { font-size: 0.88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Scanner viewport */
+.scan-stage {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scan-top-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.exam-spec-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-between;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: start;
+}
+.exam-spec-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.exam-spec-edit {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.sound-pill {
+  flex: 0 0 auto;
+  background: var(--surface-alt);
+  border-color: var(--line);
+  padding: 6px 11px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+.sound-pill[aria-pressed="false"] {
+  opacity: 0.72;
+}
+.viewport-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  min-height: 190px;
+  max-height: 440px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1f2723;
+}
+.viewport-wrap video,
+.viewport-wrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.guide-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.guide-overlay[hidden] { display: none; }
+.guide-rect {
+  width: 88%;
+  aspect-ratio: 196 / 34;
+  border: 2px dashed rgba(244, 241, 234, 0.72);
+  border-radius: 10px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.14);
+}
+.status-pill {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 7px 12px;
+  border-radius: 99px;
+  background: rgba(20, 29, 24, 0.84);
+  color: #f4f1ea;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.status-pill.ok { background: rgba(31, 122, 76, 0.92); }
+.status-pill.warn { background: rgba(180, 109, 13, 0.92); }
+.status-pill.bad { background: rgba(184, 50, 47, 0.92); }
+
+.action-bar {
+  display: grid;
+  gap: 8px;
+}
+.primary-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.secondary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 440px) {
+  .secondary-row button, .secondary-row .file-label {
+    font-size: 0.82rem;
+    padding: 8px 6px;
+  }
+}
+
+/* Last scan & Quick Review */
+.last-scan[hidden] { display: none; }
+.last-scan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seat-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.seat-edit input {
+  width: 5.5rem;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.score-chip {
+  background: var(--accent);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.score-chip strong { font-size: 1.5rem; line-height: 1; }
+.score-chip span { font-size: 0.85rem; opacity: 0.85; }
+.dup-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.dup-row[hidden] { display: none; }
+.review-wrap {
+  background: var(--warn-bg);
+  border: 1px solid #ead19a;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-wrap[hidden] { display: none; }
+.review-head { display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; }
+.review-rows { display: flex; flex-direction: column; gap: 6px; }
+.review-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.review-row .qnum { min-width: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opt-btn {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 4px 10px;
+  font-weight: 700;
+}
+.opt-btn.picked {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.last-scan-foot { display: flex; gap: 8px; flex-wrap: wrap; }
+.last-scan-foot .btn-secondary { flex: 1 1 10rem; }
+
+/* Answer key panel */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.span-2 { grid-column: span 2; }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.field input, .field select {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 8px 10px;
+  font-weight: 500;
+  width: 100%;
+}
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-min);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.check-field input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  accent-color: var(--accent);
+}
+.key-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 8px;
+}
+.key-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+}
+.key-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.key-row .qnum {
+  min-width: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+.key-row .opt-btn {
+  flex: 1 1 0;
+  min-width: 34px;
+  min-height: 38px;
+  padding: 4px;
+  font-size: 0.88rem;
+}
+.key-row.status-ok { border-color: #9ecfb4; background: #eff8f3; }
+.key-row.status-wrong { border-color: #e4b1af; background: #fdf1f1; }
+.key-row.status-ambig { border-color: #e7c580; background: #fdf6e6; }
+.key-row .ans-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ok);
+  min-width: 1.1rem;
+  text-align: center;
+}
+.panel-cta { display: flex; justify-content: flex-end; }
+.panel-cta .btn-primary { min-width: 12rem; }
+
+/* Stats & Heatmap */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.stat-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-box small { font-size: 0.78rem; color: var(--muted); }
+.stat-box strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.stat-box.warn strong { color: var(--warn); }
+
+.heatmap-list, .student-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.heat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.heat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+.heat-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 99px;
+  background: #e1ddd0;
+  overflow: hidden;
+  display: flex;
+}
+.heat-bar .seg-ok { background: var(--ok); height: 100%; }
+.heat-bar .seg-bad { background: var(--bad); height: 100%; }
+.heat-bar .seg-amb { background: var(--warn); height: 100%; }
+.heat-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.trap-badge { color: var(--bad); font-weight: 700; }
+
+.student-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  text-align: start;
+  font-weight: 500;
+}
+.student-row .s-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.student-row .seat-pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.student-row .s-meta { font-size: 0.82rem; color: var(--muted); }
+.student-row .s-score { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.student-row .s-score.low { color: var(--bad); }
+.student-row .flag-dot {
+  font-size: 0.78rem;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 700;
+}
+.danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px dashed #dec0be;
+  background: rgba(184, 50, 47, 0.03);
+}
+
+/* Print preview */
+.preview-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.preview-box small { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.preview-box canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #d7d4c8;
+}
+
+/* Dialogs */
+.modal {
+  color: inherit;
+  width: min(94vw, 38rem);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 18px;
+}
+.modal::backdrop { background: rgba(24, 34, 29, 0.52); }
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.modal-head h2 { margin: 0; font-size: 1.15rem; }
+#parentCardCanvas {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.detail-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.detail-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+.help-section h3 { margin: 14px 0 4px; font-size: 0.98rem; }
+.help-section p { margin: 0; font-size: 0.92rem; line-height: 1.55; }
+#update[hidden] { display: none; }
+#update { width: 100%; margin-top: 14px; background: var(--surface-alt); }
+#updateStatus:not(:empty) { display: block; margin-top: 6px; font-size: 0.9rem; }
+#offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  text-decoration: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+#offline small { opacity: 0.85; font-weight: 500; }
+
+/* Version history */
+#versions { margin-block: 14px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 10px; font-size: 0.9rem; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+#pastVersions span { display: flex; gap: 6px; flex-wrap: wrap; }
+#allVersions { width: 100%; margin-top: 6px; }
+#versions [hidden] { display: none; }
+
+.help-foot {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.help-foot p { margin: 0; }
+.help-foot a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.help-foot a.more-apps {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Toast (Top Layer via popover="manual") */
+.toast {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: #223029;
+  color: #f4f1ea;
+  padding: 10px 14px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 90;
+  max-width: min(92vw, 28rem);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.toast[hidden] { display: none; }
+.toast:popover-open { display: flex; }
+.toast button {
+  min-height: 36px;
+  padding: 4px 10px;
+  background: #f4f1ea;
+  color: #223029;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errBanner" class="err-banner" role="alert" hidden>
+    <span data-text="errBanner">Something went wrong locally. Your saved records are safe.</span>
+    <button id="errReloadBtn" type="button" data-text="errReload">Reload app</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appName">PocketOMR</strong>
+        <small class="ver-wrap" dir="ltr"><span id="version">v002 · Beta</span> <span class="byline">by TaiOne</span></small>
+      </div>
+      <div class="top-actions">
+        <button id="shareAppBtn" type="button" class="icon-btn" aria-label="Share app" data-text-aria="shareApp">↗</button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Workspace">
+      <button id="tabBtnScan" type="button" role="tab" aria-selected="true" aria-controls="panelScan" data-tab="scan" data-text="tabScan">Scan</button>
+      <button id="tabBtnKey" type="button" role="tab" aria-selected="false" aria-controls="panelKey" data-tab="key" data-text="tabKey">Key</button>
+      <button id="tabBtnClass" type="button" role="tab" aria-selected="false" aria-controls="panelClass" data-tab="class">
+        <span data-text="tabClass">Class</span> <span id="classCountBadge" class="badge">0</span>
+      </button>
+      <button id="tabBtnPrint" type="button" role="tab" aria-selected="false" aria-controls="panelPrint" data-tab="print" data-text="tabPrint">Print</button>
+    </nav>
+
+    <!-- SCAN PANEL (default landing: 1-second usable!) -->
+    <section id="panelScan" class="panel" role="tabpanel" aria-labelledby="tabBtnScan">
+      <div class="scan-stage">
+        <div class="scan-top-strip">
+          <button id="examSpecBar" type="button" class="exam-spec-pill" title="Edit answer key">
+            <span id="examSpecText" class="exam-spec-text">Unit 3 Quiz · 10Q · 100 pts</span>
+            <span class="exam-spec-edit" data-text="switchKeyHint">Edit key</span>
+          </button>
+          <button id="btnSound" type="button" class="sound-pill" aria-pressed="true" data-text="soundOn">Sound on</button>
+        </div>
+
+        <div class="viewport-wrap">
+          <video id="cameraVideo" playsinline muted hidden></video>
+          <canvas id="scanCanvas" width="960" height="420"></canvas>
+          <div id="guideOverlay" class="guide-overlay" aria-hidden="true">
+            <div class="guide-rect"></div>
+          </div>
+          <div id="statusPill" class="status-pill" role="status" aria-live="polite" data-text="statusIdle">Ready — point at a strip or run Demo</div>
+        </div>
+
+        <div class="action-bar primary-row">
+          <button id="btnToggleCam" type="button" class="btn-primary" data-text="startCamera">Open camera</button>
+          <label class="btn-secondary file-label" for="photoInput">
+            <span data-text="uploadPhoto">Grade photo</span>
+            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+          </label>
+        </div>
+
+        <div class="action-bar secondary-row">
+          <button id="btnDemoOne" type="button" class="btn-chip" data-text="demoOne">Demo 1 strip</button>
+          <button id="btnDemoBatch" type="button" class="btn-chip" data-text="demoBatch">Demo 5 class</button>
+        </div>
+
+        <p id="camNotice" class="hint-text" data-text="camHint">Align all 4 corner targets inside the frame. 2 matching frames lock in automatically.</p>
+      </div>
+
+      <!-- Last scanned result / Duplicate action / Seat override -->
+      <div id="lastScanCard" class="card last-scan" hidden>
+        <div class="last-scan-head">
+          <div class="seat-edit">
+            <label for="lastSeatInput" data-text="overrideSeat">Seat #</label>
+            <input id="lastSeatInput" type="text" maxlength="6" inputmode="numeric" placeholder="01">
+          </div>
+          <div class="score-chip" dir="ltr"><strong id="lastScoreVal">0</strong><span id="lastScoreMax">/100</span></div>
+        </div>
+        <div id="dupActionRow" class="dup-row" hidden>
+          <button id="btnUpdateDup" type="button" class="btn-warn" data-text="updateExisting">Overwrite</button>
+          <button id="btnSkipDup" type="button" class="btn-secondary" data-text="skipDup">Next strip</button>
+        </div>
+        <div id="reviewStripWrap" class="review-wrap" hidden>
+          <div class="review-head">
+            <strong data-text="reviewTitle">Quick Review</strong>
+            <span id="reviewHintText" data-text="reviewHint">Tap to confirm unclear or blank marks:</span>
+          </div>
+          <div id="reviewRows" class="review-rows"></div>
+        </div>
+        <div class="last-scan-foot">
+          <button id="btnLastDetail" type="button" class="btn-secondary" data-text="shareCardBtn">Share grading card</button>
+          <button id="btnOpenClass" type="button" class="btn-chip" data-text="tabClass">Class</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANSWER KEY PANEL -->
+    <section id="panelKey" class="panel" role="tabpanel" aria-labelledby="tabBtnKey" hidden>
+      <div class="card">
+        <div class="form-grid">
+          <label class="field span-2">
+            <span data-text="examTitleLabel">Exam title</span>
+            <input id="examTitleInput" type="text" maxlength="40" placeholder="Unit 3 Quiz">
+          </label>
+          <label class="field">
+            <span data-text="questionCountLabel">Questions</span>
+            <select id="numQSelect">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-text="maxScoreLabel">Total pts</span>
+            <input id="maxScoreInput" type="number" min="5" max="1000" step="5" value="100">
+          </label>
+        </div>
+        <div class="key-toolbar">
+          <span id="ptsPerQLabel" class="muted">10 pt/q</span>
+          <div class="inline-actions">
+            <label class="btn-chip file-label" for="keyPhotoInput">
+              <span data-text="scanKeyBtn">Scan key photo</span>
+              <input id="keyPhotoInput" type="file" accept="image/*" capture="environment" hidden>
+            </label>
+            <button id="btnResetKey" type="button" class="btn-chip" data-text="presetDemoKey">Reset sample key</button>
+          </div>
+        </div>
+        <p class="hint-text" data-text="keyGuide">Tap choices to set the answer key, or scan a teacher KEY strip.</p>
+        <div id="answerKeyGrid" class="key-grid"></div>
+        <div class="panel-cta">
+          <button id="btnGoScan" type="button" class="btn-primary" data-text="startGradingBtn">Start grading →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLASS RESULTS & ERROR HEATMAP PANEL -->
+    <section id="panelClass" class="panel" role="tabpanel" aria-labelledby="tabBtnClass" hidden>
+      <div class="stats-grid">
+        <div class="stat-box"><small data-text="statCount">Graded</small><strong id="statCountVal" dir="ltr">0</strong></div>
+        <div class="stat-box"><small data-text="statAvg">Avg</small><strong id="statAvgVal" dir="ltr">—</strong></div>
+        <div class="stat-box"><small data-text="statHigh">High</small><strong id="statHighVal" dir="ltr">—</strong></div>
+        <div class="stat-box"><small data-text="statLow">Low</small><strong id="statLowVal" dir="ltr">—</strong></div>
+        <div class="stat-box warn"><small data-text="statReview">Review</small><strong id="statReviewVal" dir="ltr">0</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 data-text="heatmapTitle">Question Error Heatmap</h2>
+          <div class="inline-actions">
+            <button id="btnExportCsv" type="button" class="btn-primary" data-text="exportCsv">Export CSV</button>
+            <button id="btnBackupJson" type="button" class="btn-chip" data-text="backupJson">Backup JSON</button>
+            <label class="btn-chip file-label" for="restoreJsonInput">
+              <span data-text="restoreJson">Restore JSON</span>
+              <input id="restoreJsonInput" type="file" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+        <div id="heatmapList" class="heatmap-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 data-text="studentsTitle">Student Records</h2>
+          <div class="inline-actions">
+            <button id="btnSortSeat" type="button" class="btn-chip active" data-text="sortSeat">By seat</button>
+            <button id="btnSortScore" type="button" class="btn-chip" data-text="sortScore">By score</button>
+          </div>
+        </div>
+        <div id="studentList" class="student-list"></div>
+      </div>
+
+      <div class="danger-zone">
+        <span class="muted" data-text="dangerZoneLabel">Data management</span>
+        <button id="btnClearAll" type="button" class="btn-danger-ghost" data-text="clearAll">Clear all</button>
+      </div>
+    </section>
+
+    <!-- PRINT STRIP GENERATOR PANEL -->
+    <section id="panelPrint" class="panel" role="tabpanel" aria-labelledby="tabBtnPrint" hidden>
+      <div class="card">
+        <h2 data-text="printTitle">Print Strips</h2>
+        <p class="hint-text" data-text="printDesc">Generate 1:1 A4 sheets (8 strips per page) with corner targets and mini seat QR codes, or a header PNG to paste on worksheets.</p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span data-text="printStartSeat">Start seat #</span>
+            <input id="printStartInput" type="number" min="1" max="99" value="1">
+          </label>
+          <label class="field">
+            <span data-text="printCount">Strip count</span>
+            <select id="printCountSelect">
+              <option value="8" selected>8 (1 page)</option>
+              <option value="16">16 (2 pages)</option>
+              <option value="24">24 (3 pages)</option>
+              <option value="32">32 (4 pages)</option>
+              <option value="40">40 (5 pages)</option>
+            </select>
+          </label>
+          <label class="check-field span-2">
+            <input id="printBlankCheck" type="checkbox">
+            <span data-text="printBlankSeats">Blank seats (student writes #)</span>
+          </label>
+          <label class="check-field span-2">
+            <input id="printKeyCheck" type="checkbox" checked>
+            <span data-text="printIncludeKey">Include teacher KEY strip first</span>
+          </label>
+        </div>
+
+        <div class="preview-box">
+          <small data-text="printPreviewLabel">Live strip preview</small>
+          <canvas id="printPreviewCanvas" width="980" height="170"></canvas>
+        </div>
+
+        <div class="action-bar primary-row">
+          <button id="btnDownloadPdf" type="button" class="btn-primary" data-text="printPdfBtn">Download A4 PDF (8/page)</button>
+          <button id="btnDownloadPng" type="button" class="btn-secondary" data-text="printPngBtn">Download Header PNG</button>
+        </div>
+        <p class="hint-text" data-text="printScaleTip">Print at 100% Actual Size (do not fit to page). 2B pencil or dark pen works best.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- STUDENT DETAIL / PARENT SHARE CARD MODAL -->
+  <dialog id="detailDialog" class="modal" aria-labelledby="detailHeading">
+    <form method="dialog" class="modal-head">
+      <h2 id="detailHeading" data-text="detailTitle">Student Detail</h2>
+      <button id="closeDetailBtn" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div id="detailMeta" class="detail-meta"></div>
+    <canvas id="parentCardCanvas" width="1080" height="640"></canvas>
+    <p class="hint-text" data-text="regradeHint">Tap any bubble to adjust and recalculate score.</p>
+    <div id="detailGrid" class="key-grid compact"></div>
+    <div class="action-bar primary-row">
+      <button id="btnShareCard" type="button" class="btn-primary" data-text="shareCardBtn">Share grading card</button>
+      <button id="btnDownloadCard" type="button" class="btn-secondary" data-text="downloadCardBtn">Download PNG</button>
+    </div>
+    <div class="detail-foot">
+      <button id="btnDeleteRecord" type="button" class="btn-danger-ghost" data-text="deleteRecord">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- HELP & OFFLINE DOWNLOAD DIALOG -->
+  <dialog id="helpDialog" class="modal" aria-labelledby="guide">
+    <form method="dialog" class="modal-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <section class="help-section">
+      <h3 data-text="helpPrivacyTitle">100% Local &amp; Zero Upload</h3>
+      <p data-rich="helpPrivacyBody"></p>
+      <h3 data-text="helpWorkflowTitle">3-Step Classroom Workflow</h3>
+      <p data-rich="helpWorkflowBody"></p>
+      <h3 data-text="helpTipsTitle">Best Scanning Results</h3>
+      <p data-rich="helpTipsBody"></p>
+    </section>
+    <p data-text="fixedVersion"></p>
+    <footer class="help-foot">
+      <p data-text="author"></p>
+      <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      <a class="more-apps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="helpOtherApps">Explore more apps by TaiOne ↗</a>
+    </footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" type="button" data-text="undo" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+// Full localized chrome across 18 languages; complete domain copy in en, zh-TW, zh-CN
+// with clean English domain fallback for the other 15 languages during Beta.
+const domainEN = {
+  appName: 'PocketOMR',
+  tagline: 'Local AR answer-strip grader',
+  tabKey: 'Key',
+  tabScan: 'Scan',
+  tabClass: 'Class',
+  tabPrint: 'Print',
+  examTitleLabel: 'Exam title',
+  examTitlePlaceholder: 'Unit 3 Quiz',
+  questionCountLabel: 'Questions',
+  maxScoreLabel: 'Total pts',
+  pointsPerQ: '{pts} pt/q',
+  keyGuide: 'Tap choices to set the answer key, or scan a teacher KEY strip.',
+  scanKeyBtn: 'Scan key photo',
+  presetDemoKey: 'Reset sample key',
+  startGradingBtn: 'Start grading →',
+  startCamera: 'Open camera',
+  stopCamera: 'Stop camera',
+  uploadPhoto: 'Grade photo',
+  demoOne: 'Demo 1 strip',
+  demoBatch: 'Demo 5 class',
+  soundOn: 'Sound on',
+  soundOff: 'Muted',
+  camHint: 'Align all 4 corner targets inside the frame. 2 matching frames lock in automatically.',
+  camFallback: 'No camera detected or HTTP mode. Use Demo or upload a photo.',
+  camPermissionDenied: 'Camera permission denied. Use photo upload or Demo mode instead.',
+  camHttpWarn: 'Live camera requires HTTPS (or localhost). On LAN HTTP, use photo upload or Demo.',
+  statusIdle: 'Ready — point at a strip or run Demo',
+  statusSearching: 'Looking for 4 corner targets…',
+  statusLocking: 'Hold steady ({n}/2)…',
+  statusLocked: 'Recorded #{seat} · {score} pts',
+  statusDuplicate: '#{seat} already recorded — tap Update or Scan next',
+  statusKeyScanned: 'Answer key updated from KEY strip ({n}Q)',
+  statusNotFound: 'Could not detect all 4 corner targets. Flatten the strip and reduce glare.',
+  statusFlipped: '180° auto-rotated',
+  statusNeedReview: '{n} unclear mark(s) — tap to review below',
+  overrideSeat: 'Seat #',
+  updateExisting: 'Overwrite #{seat}',
+  skipDup: 'Next strip',
+  reviewTitle: 'Quick Review',
+  reviewHint: 'Tap to confirm unclear or blank marks:',
+  clearBtn: 'Blank',
+  saveReview: 'Save',
+  statCount: 'Graded',
+  statAvg: 'Avg',
+  statHigh: 'High',
+  statLow: 'Low',
+  statReview: 'Review',
+  heatmapTitle: 'Question Error Heatmap',
+  heatmapEmpty: 'No strips graded yet. Run Demo or scan strips to see class insights.',
+  heatmapMisconception: 'Top trap: {opt} ({pct}%)',
+  studentsTitle: 'Student Records',
+  sortSeat: 'By seat',
+  sortScore: 'By score',
+  exportCsv: 'Export CSV',
+  shareApp: 'Share app',
+  backupJson: 'Backup JSON',
+  restoreJson: 'Restore JSON',
+  restoredBackupToast: 'Backup restored ({n} records)',
+  invalidBackupToast: 'Invalid backup JSON file',
+  deletedRecordToast: 'Deleted #{seat}',
+  seatDuplicateToast: 'Seat #{seat} already exists',
+  demoProtectedToast: 'Real records kept — demo saved as #{range}',
+  examSpecSummary: '{title} · {n}Q · {max} pts',
+  switchKeyHint: 'Edit key',
+  dangerZoneLabel: 'Data management',
+  clearAll: 'Clear all',
+  clearConfirm: 'Clear all graded records for this exam? You can Undo briefly.',
+  undo: 'Undo',
+  restoredToast: 'Records restored',
+  clearedToast: 'Records cleared',
+  copiedToast: 'Link copied',
+  csvExportedToast: 'CSV downloaded',
+  cardSavedToast: 'Grading card saved',
+  pdfSavedToast: 'A4 PDF downloaded',
+  pngSavedToast: 'Header PNG downloaded',
+  noRecordsToast: 'No records yet',
+  detailTitle: 'Student Detail',
+  shareCardBtn: 'Share grading card',
+  downloadCardBtn: 'Download PNG',
+  deleteRecord: 'Delete',
+  regradeHint: 'Tap any bubble to adjust and recalculate score.',
+  correctLabel: 'Correct',
+  wrongLabel: 'Wrong',
+  blankLabel: 'Blank',
+  ambigLabel: 'Unclear',
+  reviewLabel: 'Review',
+  perfectLabel: 'Perfect score! Great job.',
+  unassignedSeat: 'No Seat',
+  seatWord: 'Seat',
+  nameWord: 'Name',
+  privacyCardNote: 'Graded 100% locally on device · No photo uploaded',
+  printTitle: 'Print Strips',
+  printDesc: 'Generate 1:1 A4 sheets (8 strips per page) with corner targets and mini seat QR codes, or a header PNG to paste on worksheets.',
+  printStartSeat: 'Start seat #',
+  printCount: 'Strip count',
+  printBlankSeats: 'Blank seats (student writes #)',
+  printIncludeKey: 'Include teacher KEY strip first',
+  printPdfBtn: 'Download A4 PDF (8/page)',
+  printPngBtn: 'Download Header PNG',
+  printScaleTip: 'Print at 100% Actual Size (do not fit to page). 2B pencil or dark pen works best.',
+  printPreviewLabel: 'Live strip preview',
+  printSheetHeader: 'PocketOMR · A4 Answer Strips',
+  printScaleNote: 'Print 100% Actual Size · Cut dashed lines',
+  printKeyLabel: 'KEY',
+  printHintText: '{n}Q · Fill circle',
+  helpPrivacyTitle: '100% Local & Zero Upload',
+  helpPrivacyBody: 'Camera frames, student strips, and grades stay **entirely on your device**. Nothing is ever uploaded to a server or paid AI.',
+  helpWorkflowTitle: '3-Step Classroom Workflow',
+  helpWorkflowBody: '1. Set the **Answer Key** (tap choices or scan a KEY strip). 2. **Scan** strips — two matching frames lock automatically with AR green/red grading. 3. Check the **Error Heatmap**, export **CSV**, or share a **Parent Card PNG**.',
+  helpTipsTitle: 'Best Scanning Results',
+  helpTipsBody: 'Keep the **4 corner targets** visible and flat. Relative darkness handles pencil, pen, and classroom shadows. **Unclear/erased marks** are highlighted in amber for 1-tap review.',
+  helpOtherApps: 'Explore more apps by TaiOne ↗',
+  shareText: 'PocketOMR — free offline AR answer-strip grader (100% local, zero upload).',
+  errBanner: 'Something went wrong locally. Your saved records are safe.',
+  errReload: 'Reload app',
+  betaBadge: 'Beta'
+};
+
+const domainZHTW = {
+  appName: '口袋閱卷雷達',
+  tagline: '100% 本機離線 AR 答題條閱卷',
+  tabKey: '解答',
+  tabScan: '掃描',
+  tabClass: '成績',
+  tabPrint: '印製',
+  examTitleLabel: '測驗名稱',
+  examTitlePlaceholder: '第三單元隨堂測',
+  questionCountLabel: '題數',
+  maxScoreLabel: '滿分',
+  pointsPerQ: '每題 {pts} 分',
+  keyGuide: '點選各題標準答案，或直接拍照讀取老師的 KEY 解答條。',
+  scanKeyBtn: '拍照讀解答卷',
+  presetDemoKey: '重設範例答案',
+  startGradingBtn: '開始掃描批改 →',
+  startCamera: '開啟鏡頭',
+  stopCamera: '關閉鏡頭',
+  uploadPhoto: '匯入照片批改',
+  demoOne: '示範 1 張',
+  demoBatch: '示範連掃 5 張',
+  soundOn: '音效開',
+  soundOff: '靜音',
+  camHint: '對準四角定位靶心，連續 2 幀判定一致即自動「叮」聲入冊。',
+  camFallback: '偵測不到鏡頭或目前為 HTTP 區網。請改用「示範」或「匯入照片」。',
+  camPermissionDenied: '鏡頭權限已拒絕，請改用匯入照片或示範模式體驗。',
+  camHttpWarn: '即時鏡頭需在 HTTPS（或 localhost）開啟。區網 HTTP 請改用匯入照片或示範模式。',
+  statusIdle: '就緒 — 對準答題條，或點示範模式體驗',
+  statusSearching: '尋找四角定位靶心中…',
+  statusLocking: '請拿穩 ({n}/2)…',
+  statusLocked: '已入冊 #{seat} · {score} 分',
+  statusDuplicate: '#{seat} 已批改過，請選覆蓋或掃下一張',
+  statusKeyScanned: '已由 KEY 解答條套用 {n} 題標準答案',
+  statusNotFound: '找不到完整四角靶心，請攤平紙條並避開強反光。',
+  statusFlipped: '已自動 180° 轉正',
+  statusNeedReview: '有 {n} 題塗改或過淡疑慮，可於下方單點複核',
+  overrideSeat: '座號',
+  updateExisting: '覆蓋 #{seat}',
+  skipDup: '掃下一張',
+  reviewTitle: '疑慮單點複核',
+  reviewHint: '輕點直接確認塗改、雙選或過淡題：',
+  clearBtn: '空白',
+  saveReview: '確認',
+  statCount: '已批改',
+  statAvg: '平均',
+  statHigh: '最高',
+  statLow: '最低',
+  statReview: '待複核',
+  heatmapTitle: '全班錯題熱區',
+  heatmapEmpty: '尚無批改紀錄。請先掃描答題條，或點「示範連掃 5 張」立即體驗！',
+  heatmapMisconception: '常見誤選：{opt}（{pct}%）',
+  studentsTitle: '學生批改明細',
+  sortSeat: '依座號',
+  sortScore: '依分數',
+  exportCsv: '匯出 CSV',
+  shareApp: '分享工具',
+  backupJson: '備份 JSON',
+  restoreJson: '還原 JSON',
+  restoredBackupToast: '已還原備份（共 {n} 筆）',
+  invalidBackupToast: '備份檔格式無效',
+  deletedRecordToast: '已刪除座號 #{seat}',
+  seatDuplicateToast: '座號 #{seat} 已存在',
+  demoProtectedToast: '已保留真實成績，示範存為 #{range}',
+  examSpecSummary: '{title} · {n} 題 · 滿分 {max}',
+  switchKeyHint: '改解答',
+  dangerZoneLabel: '資料管理',
+  clearAll: '清空全部',
+  clearConfirm: '確定清空本次測驗所有批改紀錄嗎？清空後可立即復原。',
+  undo: '復原',
+  restoredToast: '已復原批改紀錄',
+  clearedToast: '已清空紀錄',
+  copiedToast: '已複製連結',
+  csvExportedToast: '已匯出 UTF-8 BOM CSV',
+  cardSavedToast: '已下載批改圖卡',
+  pdfSavedToast: '已下載 A4 8條 PDF',
+  pngSavedToast: '已下載考卷頁首 PNG',
+  noRecordsToast: '目前尚無成績紀錄',
+  detailTitle: '單生批改明細',
+  shareCardBtn: '分享批改圖卡',
+  downloadCardBtn: '下載圖卡 PNG',
+  deleteRecord: '刪除',
+  regradeHint: '點任意選項即可手動修正並即時重算分數與熱區。',
+  correctLabel: '答對',
+  wrongLabel: '答錯',
+  blankLabel: '未答',
+  ambigLabel: '疑慮',
+  reviewLabel: '需訂正',
+  perfectLabel: '全對滿分！非常棒。',
+  unassignedSeat: '未填座號',
+  seatWord: '座號',
+  nameWord: '姓名',
+  privacyCardNote: '100% 本機離線批改 · 原卷未上傳雲端',
+  printTitle: '印製答題條',
+  printDesc: '純前端生成 1:1 滿版「A4 一張 8 條」書籤答題條 PDF（自帶四角靶心與微型座號 QR），或單條考卷頁首 PNG 直接貼進 Word／學習單。',
+  printStartSeat: '起始座號',
+  printCount: '產生條數',
+  printBlankSeats: '空白座號（學生手寫）',
+  printIncludeKey: '首條附老師 KEY 解答條',
+  printPdfBtn: '下載 A4 PDF（8條/頁）',
+  printPngBtn: '下載頁首 PNG',
+  printScaleTip: '列印時請選「100% 實際大小」（勿縮放符合頁面）。鉛筆或深色原子筆皆可辨識。',
+  printPreviewLabel: '答題條即時預覽',
+  printSheetHeader: '口袋閱卷雷達 · A4 迷你答題條',
+  printScaleNote: '請以 100% 實際大小列印 · 沿虛線裁切',
+  printKeyLabel: '解答卷',
+  printHintText: '{n}題 · 請塗滿圓圈',
+  helpPrivacyTitle: '100% 本機零上傳',
+  helpPrivacyBody: '鏡頭影像、學生答題條與成績紀錄**全程留在本機**，免買閱卷機、免付費雲端 AI，絕不上傳任何伺服器。',
+  helpWorkflowTitle: '3 秒實戰流程',
+  helpWorkflowBody: '1. 設定**標準答案**（點選或拍照讀老師 KEY 條）。2. **掃描**答題條，連續 2 幀一致即「叮」聲入冊並顯示 **AR 紅綠批改**。3. 掃完秒看**錯題熱區**、匯出 **CSV** 或分享**單生批改圖卡**給家長。',
+  helpTipsTitle: '掃描與複核技巧',
+  helpTipsBody: '請讓**四角定位靶心**完整入鏡且紙條平整。引擎採同題列相對灰階濃度比較，鉛筆、原子筆與陰影皆適用。**塗改不淨或過淡題**會標示橘框，可於底部單點複核。',
+  helpOtherApps: '查看 TaiOne 的其他應用程式 ↗',
+  shareText: '口袋閱卷雷達 PocketOMR — 免費離線手機 AR 答題條閱卷工具（100% 本機零上傳）。',
+  errBanner: '發生未預期錯誤，已保存的紀錄不會遺失。',
+  errReload: '重新載入',
+  betaBadge: 'Beta'
+};
+
+const domainZHCN = {
+  ...domainZHTW,
+  appName: '口袋阅卷雷达',
+  tagline: '100% 本地离线 AR 答题条阅卷',
+  tabKey: '答案',
+  tabScan: '扫描',
+  tabClass: '成绩',
+  tabPrint: '印制',
+  examTitleLabel: '测验名称',
+  examTitlePlaceholder: '第三单元随堂测',
+  questionCountLabel: '题数',
+  maxScoreLabel: '满分',
+  pointsPerQ: '每题 {pts} 分',
+  keyGuide: '点选各题标准答案，或直接拍照读取老师的 KEY 答案条。',
+  scanKeyBtn: '拍照读答案卷',
+  presetDemoKey: '重设范例答案',
+  startGradingBtn: '开始扫描批改 →',
+  startCamera: '开启镜头',
+  stopCamera: '关闭镜头',
+  uploadPhoto: '导入照片批改',
+  demoOne: '示范 1 张',
+  demoBatch: '示范连扫 5 张',
+  soundOn: '音效开',
+  soundOff: '静音',
+  camHint: '对准四角定位靶心，连续 2 帧判定一致即自动“叮”声入册。',
+  camFallback: '未检测到镜头或当前为 HTTP 局域网。请改用“示范”或“导入照片”。',
+  camPermissionDenied: '镜头权限已拒绝，请改用导入照片或示范模式体验。',
+  camHttpWarn: '实时镜头需在 HTTPS（或 localhost）开启。局域网 HTTP 请改用导入照片或示范模式。',
+  statusIdle: '就绪 — 对准答题条，或点示范模式体验',
+  statusSearching: '寻找四角定位靶心中…',
+  statusLocking: '请拿稳 ({n}/2)…',
+  statusLocked: '已入册 #{seat} · {score} 分',
+  statusDuplicate: '#{seat} 已批改过，请选择覆盖或扫下一张',
+  statusKeyScanned: '已由 KEY 答案条套用 {n} 题标准答案',
+  statusNotFound: '找不到完整四角靶心，请摊平纸条并避开强反光。',
+  statusFlipped: '已自动 180° 转正',
+  statusNeedReview: '有 {n} 题涂改或过淡疑虑，可于下方单点复核',
+  overrideSeat: '座号',
+  updateExisting: '覆盖 #{seat}',
+  skipDup: '扫下一张',
+  reviewTitle: '疑虑单点复核',
+  reviewHint: '轻点直接确认涂改、双选或过淡题：',
+  clearBtn: '空白',
+  saveReview: '确认',
+  statCount: '已批改',
+  statAvg: '平均',
+  statHigh: '最高',
+  statLow: '最低',
+  statReview: '待复核',
+  heatmapTitle: '全班错题热区',
+  heatmapEmpty: '暂无批改记录。请先扫描答题条，或点“示范连扫 5 张”立即体验！',
+  heatmapMisconception: '常见误选：{opt}（{pct}%）',
+  studentsTitle: '学生批改明细',
+  sortSeat: '按座号',
+  sortScore: '按分数',
+  exportCsv: '导出 CSV',
+  shareApp: '分享工具',
+  backupJson: '备份 JSON',
+  restoreJson: '还原 JSON',
+  restoredBackupToast: '已还原备份（共 {n} 条）',
+  invalidBackupToast: '备份文件格式无效',
+  deletedRecordToast: '已删除座号 #{seat}',
+  seatDuplicateToast: '座号 #{seat} 已存在',
+  demoProtectedToast: '已保留真实成绩，示范存为 #{range}',
+  examSpecSummary: '{title} · {n} 题 · 满分 {max}',
+  switchKeyHint: '改答案',
+  dangerZoneLabel: '数据管理',
+  clearAll: '清空全部',
+  clearConfirm: '确定清空本次测验所有批改记录吗？清空后可立即撤销。',
+  undo: '撤销',
+  restoredToast: '已恢复批改记录',
+  clearedToast: '已清空记录',
+  copiedToast: '已复制链接',
+  csvExportedToast: '已导出 UTF-8 BOM CSV',
+  cardSavedToast: '已下载批改图卡',
+  pdfSavedToast: '已下载 A4 8条 PDF',
+  pngSavedToast: '已下载试卷页首 PNG',
+  noRecordsToast: '目前暂无成绩记录',
+  detailTitle: '单生批改明细',
+  shareCardBtn: '分享批改图卡',
+  downloadCardBtn: '下载图卡 PNG',
+  deleteRecord: '删除',
+  regradeHint: '点任意选项即可手动修正并实时重算分数与热区。',
+  correctLabel: '答对',
+  wrongLabel: '答错',
+  blankLabel: '未答',
+  ambigLabel: '疑虑',
+  reviewLabel: '需订正',
+  perfectLabel: '全对满分！非常棒。',
+  unassignedSeat: '未填座号',
+  seatWord: '座号',
+  nameWord: '姓名',
+  privacyCardNote: '100% 本地离线批改 · 原卷未上传云端',
+  printTitle: '印制答题条',
+  printDesc: '纯前端生成 1:1 满版“A4 一张 8 条”书签答题条 PDF（自带四角靶心与微型座号 QR），或单条试卷页首 PNG 直接贴进 Word／练习单。',
+  printStartSeat: '起始座号',
+  printCount: '生成条数',
+  printBlankSeats: '空白座号（学生手写）',
+  printIncludeKey: '首条附老师 KEY 答案条',
+  printPdfBtn: '下载 A4 PDF（8条/页）',
+  printPngBtn: '下载页首 PNG',
+  printScaleTip: '打印时请选“100% 实际大小”（勿缩放适配页面）。铅笔或深色圆珠笔皆可识别。',
+  printPreviewLabel: '答题条实时预览',
+  printSheetHeader: '口袋阅卷雷达 · A4 迷你答题条',
+  printScaleNote: '请以 100% 实际大小打印 · 沿虚线裁切',
+  printKeyLabel: '答案卷',
+  printHintText: '{n}题 · 请涂满圆圈',
+  helpPrivacyTitle: '100% 本地零上传',
+  helpPrivacyBody: '镜头影像、学生答题条与成绩记录**全程留在本地**，免买阅卷机、免付费云端 AI，绝不上传任何服务器。',
+  helpWorkflowTitle: '3 秒实战流程',
+  helpWorkflowBody: '1. 设置**标准答案**（点选或拍照读老师 KEY 条）。2. **扫描**答题条，连续 2 帧一致即“叮”声入册并显示 **AR 红绿批改**。3. 扫完秒看**错题热区**、导出 **CSV** 或分享**单生批改图卡**给家长。',
+  helpTipsTitle: '扫描与复核技巧',
+  helpTipsBody: '请让**四角定位靶心**完整入镜且纸条平整。引擎采用同题列相对灰度浓度比较，铅笔、圆珠笔与阴影皆适用。**涂改不净或过淡题**会标示橙框，可于底部单点复核。',
+  helpOtherApps: '查看 TaiOne 的其他应用 ↗',
+  shareText: '口袋阅卷雷达 PocketOMR — 免费离线手机 AR 答题条阅卷工具（100% 本地零上传）。',
+  errBanner: '发生未预期错误，已保存的记录不会丢失。',
+  errReload: '重新加载',
+  betaBadge: 'Beta'
+};
+
+const baseMessages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  }
+};
+
+const messages = {};
+for (const [code, base] of Object.entries(baseMessages)) {
+  const dom = code === 'zh-TW' ? domainZHTW : code === 'zh-CN' ? domainZHCN : domainEN;
+  messages[code] = { ...dom, ...base };
+}
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure-JS QR Code Version 1-M (21x21, 16 data bytes, 10 RS EC bytes) encoder & decoder.
+// Zero external dependencies; corrects up to 5 corrupted bytes after perspective warp.
+(function (root) {
+  const SIZE = 21;
+  const DATA_CW = 16;
+  const EC_CW = 10;
+  const TOTAL_CW = DATA_CW + EC_CW; // 26
+  const MAX_BYTES = 14; // 4-bit mode + 8-bit len + 14*8 + 4-bit term = 128 bits = 16 bytes
+
+  // GF(256) with primitive polynomial 0x11D
+  const EXP = new Uint8Array(512);
+  const LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    EXP[i] = x;
+    LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11D;
+  }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+  const gfMul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+  const gfInv = a => {
+    if (!a) throw Error('GF div by zero');
+    return EXP[255 - LOG[a]];
+  };
+
+  function polyMul(p, q) {
+    const r = new Uint8Array(p.length + q.length - 1);
+    for (let i = 0; i < p.length; i++) {
+      for (let j = 0; j < q.length; j++) r[i + j] ^= gfMul(p[i], q[j]);
+    }
+    return r;
+  }
+
+  function rsGenerator(degree) {
+    let g = new Uint8Array([1]);
+    for (let i = 0; i < degree; i++) g = polyMul(g, new Uint8Array([1, EXP[i]]));
+    return g;
+  }
+  const RS_GEN = rsGenerator(EC_CW);
+
+  function rsEncode(data) {
+    const msg = new Uint8Array(DATA_CW + EC_CW);
+    msg.set(data, 0);
+    for (let i = 0; i < DATA_CW; i++) {
+      const factor = msg[i];
+      if (!factor) continue;
+      for (let j = 0; j < RS_GEN.length; j++) msg[i + j] ^= gfMul(RS_GEN[j], factor);
+    }
+    return msg.slice(DATA_CW);
+  }
+
+  function rsDecode(received) {
+    const cw = new Uint8Array(received);
+    const syn = new Uint8Array(EC_CW);
+    let hasErr = false;
+    for (let i = 0; i < EC_CW; i++) {
+      let val = 0;
+      for (let j = 0; j < TOTAL_CW; j++) val = gfMul(val, EXP[i]) ^ cw[j];
+      syn[i] = val;
+      if (val) hasErr = true;
+    }
+    if (!hasErr) return cw.slice(0, DATA_CW);
+
+    // Berlekamp-Massey for error locator polynomial lambda(x) = 1 + c1*x + ...
+    let C = new Uint8Array([1]);
+    let B = new Uint8Array([1]);
+    let L = 0;
+    let m = 1;
+    let b = 1;
+    for (let n = 0; n < EC_CW; n++) {
+      let d = syn[n];
+      for (let i = 1; i <= L; i++) {
+        if (i < C.length) d ^= gfMul(C[i], syn[n - i]);
+      }
+      if (d === 0) {
+        m++;
+      } else {
+        const T = C.slice();
+        const coef = gfMul(d, gfInv(b));
+        const len = Math.max(C.length, B.length + m);
+        const nextC = new Uint8Array(len);
+        nextC.set(C, 0);
+        for (let i = 0; i < B.length; i++) nextC[i + m] ^= gfMul(coef, B[i]);
+        C = nextC;
+        if (2 * L <= n) {
+          L = n + 1 - L;
+          B = T;
+          b = d;
+          m = 1;
+        } else {
+          m++;
+        }
+      }
+    }
+    if (L > EC_CW / 2) return null;
+
+    // Chien search for error positions (root at X_k^-1 => position idx = TOTAL_CW - 1 - power)
+    const errPos = [];
+    for (let i = 0; i < TOTAL_CW; i++) {
+      const invX = EXP[(255 - i) % 255];
+      let val = 0;
+      let pow = 1;
+      for (let j = 0; j < C.length; j++) {
+        val ^= gfMul(C[j], pow);
+        pow = gfMul(pow, invX);
+      }
+      if (val === 0) errPos.push(TOTAL_CW - 1 - i);
+    }
+    if (errPos.length !== L) return null;
+
+    // Error evaluator omega(x) = syn(x) * C(x) mod x^EC_CW
+    const omega = new Uint8Array(EC_CW);
+    for (let i = 0; i < EC_CW; i++) {
+      for (let j = 0; j < C.length && i + j < EC_CW; j++) {
+        omega[i + j] ^= gfMul(syn[i], C[j]);
+      }
+    }
+
+    // Formal derivative C'(x) in GF(2^m): odd-indexed terms only
+    for (const pos of errPos) {
+      const power = TOTAL_CW - 1 - pos;
+      const X = EXP[power % 255];
+      const Xinv = EXP[(255 - power) % 255];
+      let num = 0;
+      let pow = 1;
+      for (let i = 0; i < EC_CW; i++) {
+        num ^= gfMul(omega[i], pow);
+        pow = gfMul(pow, Xinv);
+      }
+      let den = 0;
+      let pow2 = 1;
+      const Xinv2 = gfMul(Xinv, Xinv);
+      for (let i = 1; i < C.length; i += 2) {
+        den ^= gfMul(C[i], pow2);
+        pow2 = gfMul(pow2, Xinv2);
+      }
+      if (den === 0) return null;
+      const mag = gfMul(X, gfMul(num, gfInv(den)));
+      cw[pos] ^= mag;
+    }
+
+    // Verify all syndromes vanish
+    for (let i = 0; i < EC_CW; i++) {
+      let val = 0;
+      for (let j = 0; j < TOTAL_CW; j++) val = gfMul(val, EXP[i]) ^ cw[j];
+      if (val !== 0) return null;
+    }
+    return cw.slice(0, DATA_CW);
+  }
+
+  // BCH(15,5) format bits for EC level M (00) and masks 0..7
+  function makeFormatBits(mask) {
+    const data = mask & 7; // EC M = 0b00
+    let rem = data << 10;
+    const poly = 0x537;
+    for (let i = 14; i >= 10; i--) {
+      if (rem & (1 << i)) rem ^= poly << (i - 10);
+    }
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+  const FORMAT_TABLE = [];
+  for (let m = 0; m < 8; m++) FORMAT_TABLE.push(makeFormatBits(m));
+
+  function maskBit(mask, r, c) {
+    switch (mask) {
+      case 0: return (r + c) % 2 === 0;
+      case 1: return r % 2 === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return ((r >> 1) + Math.floor(c / 3)) % 2 === 0;
+      case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+      case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+      default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+    }
+  }
+
+  function buildFunctionMap() {
+    const grid = Array.from({ length: SIZE }, () => new Uint8Array(SIZE));
+    const isFunc = Array.from({ length: SIZE }, () => new Uint8Array(SIZE));
+
+    const setMod = (r, c, v) => {
+      if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
+      grid[r][c] = v ? 1 : 0;
+      isFunc[r][c] = 1;
+    };
+
+    const drawFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const r = r0 + dr, c = c0 + dc;
+          if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) continue;
+          const dark = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (
+            dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+            (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+          );
+          setMod(r, c, dark);
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, SIZE - 7);
+    drawFinder(SIZE - 7, 0);
+
+    for (let i = 8; i < SIZE - 8; i++) {
+      setMod(6, i, i % 2 === 0);
+      setMod(i, 6, i % 2 === 0);
+    }
+    // Dark module (version 1: row 13, col 8)
+    setMod(SIZE - 8, 8, 1);
+
+    // Reserve format information cells
+    for (let i = 0; i <= 8; i++) {
+      isFunc[8][i] = 1;
+      isFunc[i][8] = 1;
+    }
+    for (let i = 0; i < 8; i++) {
+      isFunc[8][SIZE - 1 - i] = 1;
+      isFunc[SIZE - 1 - i][8] = 1;
+    }
+    return { grid, isFunc };
+  }
+
+  function dataCoords(isFunc) {
+    const coords = [];
+    let up = true;
+    for (let c = SIZE - 1; c > 0; c -= 2) {
+      if (c === 6) c--;
+      for (let step = 0; step < SIZE; step++) {
+        const r = up ? SIZE - 1 - step : step;
+        for (let dc = 0; dc < 2; dc++) {
+          const col = c - dc;
+          if (!isFunc[r][col]) coords.push([r, col]);
+        }
+      }
+      up = !up;
+    }
+    return coords;
+  }
+
+  const BASE = buildFunctionMap();
+  const COORDS = dataCoords(BASE.isFunc);
+
+  function writeFormat(grid, mask) {
+    const bits = FORMAT_TABLE[mask];
+    // Around top-left finder
+    const c1 = [
+      [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+      [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+    ];
+    // Split copy (bottom-left column + top-right row)
+    const c2 = [
+      [SIZE - 1, 8], [SIZE - 2, 8], [SIZE - 3, 8], [SIZE - 4, 8], [SIZE - 5, 8], [SIZE - 6, 8], [SIZE - 7, 8],
+      [8, SIZE - 8], [8, SIZE - 7], [8, SIZE - 6], [8, SIZE - 5], [8, SIZE - 4], [8, SIZE - 3], [8, SIZE - 2], [8, SIZE - 1]
+    ];
+    for (let i = 0; i < 15; i++) {
+      const v = (bits >> i) & 1;
+      grid[c1[14 - i][0]][c1[14 - i][1]] = v;
+      grid[c2[14 - i][0]][c2[14 - i][1]] = v;
+    }
+  }
+
+  function penaltyScore(grid) {
+    let score = 0;
+    for (let r = 0; r < SIZE; r++) {
+      let run = 1;
+      for (let c = 1; c < SIZE; c++) {
+        if (grid[r][c] === grid[r][c - 1]) run++;
+        else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (let c = 0; c < SIZE; c++) {
+      let run = 1;
+      for (let r = 1; r < SIZE; r++) {
+        if (grid[r][c] === grid[r - 1][c]) run++;
+        else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (let r = 0; r < SIZE - 1; r++) {
+      for (let c = 0; c < SIZE - 1; c++) {
+        const s = grid[r][c] + grid[r][c + 1] + grid[r + 1][c] + grid[r + 1][c + 1];
+        if (s === 0 || s === 4) score += 3;
+      }
+    }
+    return score;
+  }
+
+  function encodeQR(text) {
+    const bytes = new TextEncoder().encode(String(text));
+    if (bytes.length > MAX_BYTES) throw Error('QR v1-M supports up to ' + MAX_BYTES + ' bytes');
+    const bits = [];
+    const pushBits = (val, len) => {
+      for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+    };
+    pushBits(0b0100, 4); // Byte mode
+    pushBits(bytes.length, 8);
+    for (const b of bytes) pushBits(b, 8);
+    const maxBits = DATA_CW * 8;
+    for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const data = new Uint8Array(DATA_CW);
+    let idx = 0;
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0;
+      for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      data[idx++] = v;
+    }
+    const pads = [0xEC, 0x11];
+    let p = 0;
+    while (idx < DATA_CW) data[idx++] = pads[p++ & 1];
+
+    const ec = rsEncode(data);
+    const all = new Uint8Array(TOTAL_CW);
+    all.set(data, 0);
+    all.set(ec, DATA_CW);
+
+    let bestGrid = null;
+    let bestScore = Infinity;
+    for (let mask = 0; mask < 8; mask++) {
+      const grid = BASE.grid.map(row => row.slice());
+      for (let i = 0; i < COORDS.length; i++) {
+        const byteIdx = i >> 3;
+        const bit = byteIdx < TOTAL_CW ? (all[byteIdx] >> (7 - (i & 7))) & 1 : 0;
+        const [r, c] = COORDS[i];
+        grid[r][c] = bit ^ (maskBit(mask, r, c) ? 1 : 0);
+      }
+      writeFormat(grid, mask);
+      const sc = penaltyScore(grid);
+      if (sc < bestScore) { bestScore = sc; bestGrid = grid; }
+    }
+    return bestGrid;
+  }
+
+  function decodeFormatBits(bitsVal) {
+    let bestMask = -1;
+    let bestDist = 4;
+    for (let m = 0; m < 8; m++) {
+      let diff = bitsVal ^ FORMAT_TABLE[m];
+      let d = 0;
+      while (diff) { d += diff & 1; diff >>= 1; }
+      if (d < bestDist) { bestDist = d; bestMask = m; }
+    }
+    return bestMask;
+  }
+
+  function readFormatCopy(grid, coords) {
+    let val = 0;
+    for (let i = 0; i < 15; i++) {
+      val = (val << 1) | (grid[coords[i][0]][coords[i][1]] ? 1 : 0);
+    }
+    return val;
+  }
+
+  function decodeQRMatrix(grid) {
+    if (!grid || grid.length !== SIZE) return null;
+    // Try both format copies (top-left and split)
+    const c1 = [
+      [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+      [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+    ];
+    const c2 = [
+      [SIZE - 1, 8], [SIZE - 2, 8], [SIZE - 3, 8], [SIZE - 4, 8], [SIZE - 5, 8], [SIZE - 6, 8], [SIZE - 7, 8],
+      [8, SIZE - 8], [8, SIZE - 7], [8, SIZE - 6], [8, SIZE - 5], [8, SIZE - 4], [8, SIZE - 3], [8, SIZE - 2], [8, SIZE - 1]
+    ];
+    const candidates = [];
+    for (const coords of [c1, c2]) {
+      const m = decodeFormatBits(readFormatCopy(grid, coords));
+      if (m >= 0 && !candidates.includes(m)) candidates.push(m);
+    }
+    if (!candidates.length) {
+      for (let m = 0; m < 8; m++) candidates.push(m);
+    }
+
+    for (const mask of candidates) {
+      const cw = new Uint8Array(TOTAL_CW);
+      for (let i = 0; i < TOTAL_CW * 8; i++) {
+        const [r, c] = COORDS[i];
+        const bit = (grid[r][c] ? 1 : 0) ^ (maskBit(mask, r, c) ? 1 : 0);
+        cw[i >> 3] = (cw[i >> 3] << 1) | bit;
+      }
+      const data = rsDecode(cw);
+      if (!data) continue;
+      // Parse byte mode
+      const mode = data[0] >> 4;
+      if (mode !== 0b0100) continue;
+      const len = ((data[0] & 0x0F) << 4) | (data[1] >> 4);
+      if (len < 1 || len > MAX_BYTES) continue;
+      const out = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        out[i] = ((data[1 + i] & 0x0F) << 4) | (data[2 + i] >> 4);
+      }
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(out);
+        if (/^[A-Za-z0-9:_-]{1,14}$/.test(text)) return text;
+      } catch { /* try next mask */ }
+    }
+    return null;
+  }
+
+  // Test helper to inject flipped format bits cleanly during verification
+  const api = { SIZE, encodeQR, decodeQRMatrix };
+  root.PocketQR = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+// Pure-JS deterministic OMR engine for PocketOMR answer strips (196 x 34 mm).
+// Single source of truth for canonical geometry, integral-image adaptive binarization,
+// 4-corner target detection, DLT Homography warp, Seat QR decode, and relative darkness grading.
+(function (root) {
+  const STRIP_W_MM = 196;
+  const STRIP_H_MM = 34;
+  const PX_PER_MM = 5;
+  const WARP_W = STRIP_W_MM * PX_PER_MM; // 980
+  const WARP_H = STRIP_H_MM * PX_PER_MM; // 170
+
+  // 4 outer concentric finder targets (1:1:3:1:1 square pattern, 8.4 x 8.4 mm)
+  const TARGET_SIZE_MM = 8.4;
+  const TARGETS_MM = [
+    { x: 6.0, y: 6.0 },   // TL
+    { x: 190.0, y: 6.0 }, // TR
+    { x: 190.0, y: 28.0 },// BR
+    { x: 6.0, y: 28.0 }   // BL
+  ];
+
+  // Genuine QR v1-M (21x21 modules) placed strictly inside the TL-TR-BR-BL quad
+  const QR_BOX_MM = { x: 14.0, y: 8.2, size: 17.6 }; // 0.838 mm/module
+  const SEAT_LABEL_MM = { x: 38.2, y: 18.8 };
+  const CHOICES = ['A', 'B', 'C', 'D'];
+
+  // Single source of truth for bubble coordinates (in mm on 196 x 34 strip).
+  // Labels A/B/C/D sit outside the bubble so bubble interior stays pure white when blank.
+  function getBubbleLayout(numQ) {
+    const qCount = [5, 10, 15, 20].includes(numQ) ? numQ : 10;
+    const questions = [];
+    if (qCount <= 10) {
+      // 1-row vertical column layout: big comfortable bubbles (d = 3.7 mm)
+      const areaX = 48.0;
+      const areaW = 133.0;
+      const stepX = qCount === 5 ? 24.0 : areaW / qCount;
+      const startX = qCount === 5 ? areaX + (areaW - stepX * 5) / 2 + stepX / 2 : areaX + stepX / 2;
+      const rowYs = [10.6, 15.8, 21.0, 26.2];
+      const r = 1.85;
+      const labelPos = rowYs.map(y => ({ x: startX - Math.min(stepX * 0.56, 7.2), y }));
+      for (let q = 0; q < qCount; q++) {
+        const cx = startX + q * stepX;
+        questions.push({
+          index: q,
+          label: String(q + 1),
+          headerX: cx,
+          headerY: 7.0,
+          bubbles: rowYs.map((cy, c) => ({ choice: c, x: cx, y: cy, r }))
+        });
+      }
+      return { numQ: qCount, mode: 'vertical', r, questions, choiceAxisLabels: labelPos };
+    }
+    // 2-row/4-group compact horizontal layout (5 questions per column-group)
+    const groups = Math.ceil(qCount / 5); // 3 for 15Q, 4 for 20Q
+    const areaX = 46.5;
+    const areaW = 136.0;
+    const groupW = areaW / 4;
+    const rowYs = [9.5, 14.0, 18.5, 23.0, 27.5];
+    const r = 1.62;
+    const choiceOffsets = [6.8, 12.6, 18.4, 24.2];
+    const groupOffset = groups === 3 ? (groupW * 0.5) : 0;
+    const groupHeaders = [];
+    for (let g = 0; g < groups; g++) {
+      const gx = areaX + groupOffset + g * groupW + 1.8;
+      groupHeaders.push({
+        x: gx,
+        y: 6.2,
+        labels: choiceOffsets.map((dx, c) => ({ text: CHOICES[c], x: gx + dx, y: 6.2 }))
+      });
+      for (let row = 0; row < 5; row++) {
+        const q = g * 5 + row;
+        if (q >= qCount) break;
+        const cy = rowYs[row];
+        questions.push({
+          index: q,
+          label: String(q + 1),
+          headerX: gx + 1.0,
+          headerY: cy,
+          bubbles: choiceOffsets.map((dx, c) => ({ choice: c, x: gx + dx, y: cy, r }))
+        });
+      }
+    }
+    return { numQ: qCount, mode: 'horizontal', r, questions, groupHeaders };
+  }
+
+  function toGrayscale(rgba, w, h) {
+    const gray = new Uint8Array(w * h);
+    for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+      gray[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
+    }
+    return gray;
+  }
+
+  function buildIntegral(gray, w, h) {
+    const stride = w + 1;
+    const ii = new Uint32Array(stride * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let rowSum = 0;
+      const gRow = y * w;
+      const iCur = (y + 1) * stride;
+      const iPrev = y * stride;
+      for (let x = 0; x < w; x++) {
+        rowSum += gray[gRow + x];
+        ii[iCur + x + 1] = ii[iPrev + x + 1] + rowSum;
+      }
+    }
+    return ii;
+  }
+
+  function adaptiveBinarize(gray, w, h, ii, radius, offset) {
+    const bin = new Uint8Array(w * h);
+    const stride = w + 1;
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - radius);
+      const y1 = Math.min(h, y + radius + 1);
+      const r0 = y0 * stride;
+      const r1 = y1 * stride;
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - radius);
+        const x1 = Math.min(w, x + radius + 1);
+        const sum = ii[r1 + x1] - ii[r0 + x1] - ii[r1 + x0] + ii[r0 + x0];
+        const area = (y1 - y0) * (x1 - x0);
+        bin[row + x] = gray[row + x] * area < (sum - offset * area) ? 1 : 0;
+      }
+    }
+    return bin;
+  }
+
+  // Check if 5 consecutive run lengths [b0, w1, b2, w3, b4] match 1:1:3:1:1 finder ratio
+  function matchRatio(r0, r1, r2, r3, r4) {
+    const total = r0 + r1 + r2 + r3 + r4;
+    if (total < 10) return false;
+    const mod = total / 7;
+    const tol = mod * 0.72;
+    return (
+      Math.abs(r0 - mod) < tol &&
+      Math.abs(r1 - mod) < tol &&
+      Math.abs(r2 - 3 * mod) < tol * 1.45 &&
+      Math.abs(r3 - mod) < tol &&
+      Math.abs(r4 - mod) < tol &&
+      r0 >= 1 && r1 >= 1 && r2 >= 3 && r3 >= 1 && r4 >= 1
+    );
+  }
+
+  function verifyVerticalRun(bin, w, h, cx, cy, expectedTotal) {
+    const x = Math.round(cx);
+    let y = Math.round(cy);
+    if (x < 0 || x >= w || y < 0 || y >= h || !bin[y * w + x]) return null;
+    let cTop = y;
+    while (cTop >= 0 && bin[cTop * w + x]) cTop--;
+    let cBot = y;
+    while (cBot < h && bin[cBot * w + x]) cBot++;
+    const r2 = cBot - cTop - 1;
+    if (r2 < 2 || r2 > expectedTotal) return null;
+
+    let p = cTop;
+    while (p >= 0 && !bin[p * w + x]) p--;
+    const r1 = cTop - p;
+    let q = p;
+    while (q >= 0 && bin[q * w + x]) q--;
+    const r0 = p - q;
+
+    p = cBot;
+    while (p < h && !bin[p * w + x]) p++;
+    const r3 = p - cBot;
+    q = p;
+    while (q < h && bin[q * w + x]) q++;
+    const r4 = q - p;
+
+    if (!matchRatio(r0, r1, r2, r3, r4)) return null;
+    const vTotal = r0 + r1 + r2 + r3 + r4;
+    if (vTotal < expectedTotal * 0.55 || vTotal > expectedTotal * 1.8) return null;
+    return { cy: (cTop + 1 + cBot - 1) / 2, total: vTotal };
+  }
+
+  function detectFinders(bin, w, h) {
+    const clusters = [];
+    const step = h > 360 ? 2 : 1;
+
+    function addHit(cx, cy, size) {
+      for (const cl of clusters) {
+        const d = Math.hypot(cl.x - cx, cl.y - cy);
+        if (d < Math.max(cl.size, size) * 0.55) {
+          const n = cl.count + 1;
+          cl.x = (cl.x * cl.count + cx) / n;
+          cl.y = (cl.y * cl.count + cy) / n;
+          cl.size = (cl.size * cl.count + size) / n;
+          cl.count = n;
+          return;
+        }
+      }
+      clusters.push({ x: cx, y: cy, size, count: 1 });
+    }
+
+    for (let y = 2; y < h - 2; y += step) {
+      const row = y * w;
+      const runs = [0, 0, 0, 0, 0];
+      let state = 0; // 0:b0, 1:w1, 2:b2, 3:w3, 4:b4
+      let inBlack = bin[row] === 1;
+      let runStart = 0;
+      if (!inBlack) state = -1;
+
+      for (let x = 0; x <= w; x++) {
+        const val = x < w ? bin[row + x] === 1 : !inBlack;
+        if (val !== inBlack) {
+          const len = x - runStart;
+          if (state === -1) {
+            if (val) { state = 0; runs[0] = 0; }
+          } else {
+            runs[state] = len;
+            if (state === 4) {
+              if (matchRatio(runs[0], runs[1], runs[2], runs[3], runs[4])) {
+                const total = runs[0] + runs[1] + runs[2] + runs[3] + runs[4];
+                const cx = x - runs[4] - runs[3] - runs[2] / 2;
+                const v = verifyVerticalRun(bin, w, h, cx, y, total);
+                if (v) addHit(cx, v.cy, (total + v.total) / 2);
+              }
+              runs[0] = runs[2];
+              runs[1] = runs[3];
+              runs[2] = runs[4];
+              runs[3] = 0;
+              runs[4] = 0;
+              state = 3; // waiting for white3 end -> black4
+            } else {
+              state++;
+            }
+          }
+          inBlack = val;
+          runStart = x;
+        }
+      }
+    }
+    return clusters.filter(c => c.count >= 2 && c.size >= 10);
+  }
+
+  function orderQuadPoints(pts) {
+    // Sort by centroid angle, then identify the long vs short edge to assign TL, TR, BR, BL
+    let mx = 0, my = 0;
+    for (const p of pts) { mx += p.x; my += p.y; }
+    mx /= 4; my /= 4;
+    const sorted = pts.slice().sort((a, b) => Math.atan2(a.y - my, a.x - mx) - Math.atan2(b.y - my, b.x - mx));
+    // Measure edge lengths
+    const d01 = Math.hypot(sorted[1].x - sorted[0].x, sorted[1].y - sorted[0].y);
+    const d12 = Math.hypot(sorted[2].x - sorted[1].x, sorted[2].y - sorted[1].y);
+    let ordered;
+    // Choose orientation so 0->1 is a long edge (strip width)
+    if (d01 >= d12) ordered = sorted;
+    else ordered = [sorted[1], sorted[2], sorted[3], sorted[0]];
+
+    // Normalize so 0->1 roughly points left-to-right (smallest sum or horizontal direction)
+    if (ordered[0].x > ordered[1].x) {
+      ordered = [ordered[2], ordered[3], ordered[0], ordered[1]];
+    }
+    // Check cross product to ensure clockwise (screen coords: +x right, +y down)
+    const cross = (ordered[1].x - ordered[0].x) * (ordered[2].y - ordered[0].y) -
+                  (ordered[1].y - ordered[0].y) * (ordered[2].x - ordered[0].x);
+    if (cross < 0) ordered = [ordered[3], ordered[2], ordered[1], ordered[0]];
+    return ordered;
+  }
+
+  function isConvexQuad(q) {
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (Math.abs(cross) < 1e-3) return false;
+      const s = cross > 0 ? 1 : -1;
+      if (sign === 0) sign = s;
+      else if (sign !== s) return false;
+    }
+    return true;
+  }
+
+  function quadArea(q) {
+    let s = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4];
+      s += a.x * b.y - b.x * a.y;
+    }
+    return Math.abs(s) / 2;
+  }
+
+  function pickStripCorners(finders, imgW, imgH) {
+    if (finders.length < 4) return null;
+    // Take top candidates by hit count + size (strip corners are larger than QR finders)
+    const cands = finders
+      .slice()
+      .sort((a, b) => (b.size * Math.min(b.count, 8)) - (a.size * Math.min(a.count, 8)))
+      .slice(0, 14);
+
+    let best = null;
+    let bestScore = -1;
+    const minArea = imgW * imgH * 0.012;
+
+    for (let i = 0; i < cands.length - 3; i++) {
+      for (let j = i + 1; j < cands.length - 2; j++) {
+        for (let k = j + 1; k < cands.length - 1; k++) {
+          for (let l = k + 1; l < cands.length; l++) {
+            const raw = [cands[i], cands[j], cands[k], cands[l]];
+            // Sizes of 4 corners should be compatible under mild perspective
+            const sizes = raw.map(p => p.size);
+            const minS = Math.min(...sizes), maxS = Math.max(...sizes);
+            if (minS / maxS < 0.48) continue;
+
+            const q = orderQuadPoints(raw);
+            if (!isConvexQuad(q)) continue;
+            const area = quadArea(q);
+            if (area < minArea) continue;
+
+            const topLen = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y);
+            const botLen = Math.hypot(q[2].x - q[3].x, q[2].y - q[3].y);
+            const rightLen = Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y);
+            const leftLen = Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y);
+            const avgW = (topLen + botLen) / 2;
+            const avgH = (leftLen + rightLen) / 2;
+            if (avgH < 14 || avgW < 100) continue;
+
+            // Opposite edges shouldn't warp impossibly wildly
+            const wSym = Math.min(topLen, botLen) / Math.max(topLen, botLen);
+            const hSym = Math.min(leftLen, rightLen) / Math.max(leftLen, rightLen);
+            if (wSym < 0.55 || hSym < 0.50) continue;
+
+            // Canonical center-to-center ratio is 184 / 22 ≈ 8.36
+            const aspect = avgW / avgH;
+            if (aspect < 4.2 || aspect > 15.5) continue;
+            const targetRatio = (TARGETS_MM[1].x - TARGETS_MM[0].x) / (TARGETS_MM[3].y - TARGETS_MM[0].y);
+            const ratioFit = Math.exp(-Math.pow(Math.log(aspect / targetRatio), 2) / 0.5);
+
+            // Corner target physical ratio vs span: 8.4 / 184 ≈ 0.0457
+            const avgTargetSize = (sizes[0] + sizes[1] + sizes[2] + sizes[3]) / 4;
+            const relSize = avgTargetSize / avgW;
+            if (relSize < 0.022 || relSize > 0.11) continue;
+
+            const score = area * ratioFit * (0.6 + 0.4 * wSym * hSym);
+            if (score > bestScore) {
+              bestScore = score;
+              best = q;
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  // Solve 8x8 linear system with partial pivoting
+  function solveLinear(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => [...row, b[i]]);
+    for (let col = 0; col < n; col++) {
+      let maxRow = col;
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+      }
+      if (Math.abs(M[maxRow][col]) < 1e-10) return null;
+      if (maxRow !== col) { const t = M[col]; M[col] = M[maxRow]; M[maxRow] = t; }
+      const piv = M[col][col];
+      for (let c = col; c <= n; c++) M[col][c] /= piv;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const f = M[r][col];
+        for (let c = col; c <= n; c++) M[r][c] -= f * M[col][c];
+      }
+    }
+    return M.map(row => row[n]);
+  }
+
+  // Computes H mapping src (x,y) -> dst (u,v)
+  function computeHomography(src, dst) {
+    const A = [];
+    const b = [];
+    for (let i = 0; i < 4; i++) {
+      const { x, y } = src[i];
+      const { x: u, y: v } = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+      b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+      b.push(v);
+    }
+    const h = solveLinear(A, b);
+    if (!h) return null;
+    return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+  }
+
+  function applyHomography(H, x, y) {
+    const d = H[6] * x + H[7] * y + H[8];
+    return {
+      x: (H[0] * x + H[1] * y + H[2]) / d,
+      y: (H[3] * x + H[4] * y + H[5]) / d
+    };
+  }
+
+  function warpStripGray(gray, imgW, imgH, Hmat) {
+    const out = new Uint8Array(WARP_W * WARP_H);
+    const [h0, h1, h2, h3, h4, h5, h6, h7, h8] = Hmat;
+    for (let y = 0; y < WARP_H; y++) {
+      const row = y * WARP_W;
+      for (let x = 0; x < WARP_W; x++) {
+        const d = h6 * x + h7 * y + h8;
+        const sx = (h0 * x + h1 * y + h2) / d;
+        const sy = (h3 * x + h4 * y + h5) / d;
+        const x0 = Math.floor(sx), y0 = Math.floor(sy);
+        if (x0 < 0 || y0 < 0 || x0 >= imgW - 1 || y0 >= imgH - 1) {
+          out[row + x] = 240;
+          continue;
+        }
+        const fx = sx - x0, fy = sy - y0;
+        const p00 = gray[y0 * imgW + x0];
+        const p10 = gray[y0 * imgW + x0 + 1];
+        const p01 = gray[(y0 + 1) * imgW + x0];
+        const p11 = gray[(y0 + 1) * imgW + x0 + 1];
+        const top = p00 + (p10 - p00) * fx;
+        const bot = p01 + (p11 - p01) * fx;
+        out[row + x] = top + (bot - top) * fy;
+      }
+    }
+    return out;
+  }
+
+  function warpStripRGBA(rgba, imgW, imgH, Hmat) {
+    const out = new Uint8ClampedArray(WARP_W * WARP_H * 4);
+    const [h0, h1, h2, h3, h4, h5, h6, h7, h8] = Hmat;
+    for (let y = 0; y < WARP_H; y++) {
+      for (let x = 0; x < WARP_W; x++) {
+        const d = h6 * x + h7 * y + h8;
+        const sx = (h0 * x + h1 * y + h2) / d;
+        const sy = (h3 * x + h4 * y + h5) / d;
+        const oi = (y * WARP_W + x) * 4;
+        const x0 = Math.floor(sx), y0 = Math.floor(sy);
+        if (x0 < 0 || y0 < 0 || x0 >= imgW - 1 || y0 >= imgH - 1) {
+          out[oi] = out[oi + 1] = out[oi + 2] = 245;
+          out[oi + 3] = 255;
+          continue;
+        }
+        const fx = sx - x0, fy = sy - y0;
+        const i00 = (y0 * imgW + x0) * 4;
+        const i10 = i00 + 4;
+        const i01 = i00 + imgW * 4;
+        const i11 = i01 + 4;
+        for (let c = 0; c < 3; c++) {
+          const top = rgba[i00 + c] + (rgba[i10 + c] - rgba[i00 + c]) * fx;
+          const bot = rgba[i01 + c] + (rgba[i11 + c] - rgba[i01 + c]) * fx;
+          out[oi + c] = top + (bot - top) * fy;
+        }
+        out[oi + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  function sampleRegionMean(gray, w, h, cx, cy, half) {
+    let sum = 0, n = 0;
+    const x0 = Math.max(0, Math.floor(cx - half));
+    const x1 = Math.min(w - 1, Math.ceil(cx + half));
+    const y0 = Math.max(0, Math.floor(cy - half));
+    const y1 = Math.min(h - 1, Math.ceil(cy + half));
+    for (let y = y0; y <= y1; y++) {
+      const r = y * w;
+      for (let x = x0; x <= x1; x++) { sum += gray[r + x]; n++; }
+    }
+    return n ? sum / n : 255;
+  }
+
+  function readSeatQR(warpedGray) {
+    const QR = root.PocketQR;
+    if (!QR) return null;
+    const bx = QR_BOX_MM.x * PX_PER_MM;
+    const by = QR_BOX_MM.y * PX_PER_MM;
+    const bs = QR_BOX_MM.size * PX_PER_MM;
+    const mod = bs / QR.SIZE;
+    // Measure local threshold from the 3 corner finder patterns (dark center vs white ring)
+    let minVal = 255, maxVal = 0;
+    const vals = [];
+    for (let r = 0; r < QR.SIZE; r++) {
+      const row = [];
+      for (let c = 0; c < QR.SIZE; c++) {
+        const cx = bx + (c + 0.5) * mod;
+        const cy = by + (r + 0.5) * mod;
+        const v = sampleRegionMean(warpedGray, WARP_W, WARP_H, cx, cy, mod * 0.22);
+        row.push(v);
+        if (v < minVal) minVal = v;
+        if (v > maxVal) maxVal = v;
+      }
+      vals.push(row);
+    }
+    if (maxVal - minVal < 25) return null;
+    // Try three threshold biases around midpoint for printed ink spread
+    const mid = (minVal + maxVal) / 2;
+    for (const shift of [0, -14, 14, -28, 28]) {
+      const thr = mid + shift;
+      const mat = vals.map(row => row.map(v => (v < thr ? 1 : 0)));
+      const decoded = QR.decodeQRMatrix(mat);
+      if (decoded) return decoded;
+    }
+    return null;
+  }
+
+  function rotateGray180(src) {
+    const out = new Uint8Array(src.length);
+    const n = src.length;
+    for (let i = 0; i < n; i++) out[i] = src[n - 1 - i];
+    return out;
+  }
+
+  function rotateRGBA180(src) {
+    const out = new Uint8ClampedArray(src.length);
+    const px = src.length >> 2;
+    for (let i = 0; i < px; i++) {
+      const si = (px - 1 - i) << 2;
+      const di = i << 2;
+      out[di] = src[si];
+      out[di + 1] = src[si + 1];
+      out[di + 2] = src[si + 2];
+      out[di + 3] = 255;
+    }
+    return out;
+  }
+
+  // Compute local paper baseline (75th percentile brightness) strictly around a question
+  function localPaperLevel(gray, q) {
+    const samples = [];
+    for (const b of q.bubbles) {
+      const cx = b.x * PX_PER_MM;
+      const cy = b.y * PX_PER_MM;
+      const rr = b.r * PX_PER_MM * 1.45;
+      for (let a = 0; a < 8; a++) {
+        const ang = (a * Math.PI) / 4;
+        const px = Math.round(cx + Math.cos(ang) * rr);
+        const py = Math.round(cy + Math.sin(ang) * rr);
+        if (px >= 0 && px < WARP_W && py >= 0 && py < WARP_H) {
+          samples.push(gray[py * WARP_W + px]);
+        }
+      }
+    }
+    if (!samples.length) return 220;
+    samples.sort((a, b) => a - b);
+    return Math.max(85, samples[Math.floor(samples.length * 0.78)]);
+  }
+
+  function measureBubbleInk(gray, bubble, paperBg) {
+    const cx = bubble.x * PX_PER_MM;
+    const cy = bubble.y * PX_PER_MM;
+    const innerR = bubble.r * PX_PER_MM * 0.58; // strictly inside printed ring
+    const r2 = innerR * innerR;
+    const x0 = Math.max(0, Math.floor(cx - innerR));
+    const x1 = Math.min(WARP_W - 1, Math.ceil(cx + innerR));
+    const y0 = Math.max(0, Math.floor(cy - innerR));
+    const y1 = Math.min(WARP_H - 1, Math.ceil(cy + innerR));
+    let darkSum = 0, n = 0;
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      const row = y * WARP_W;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy <= r2) {
+          const drop = Math.max(0, paperBg - gray[row + x]);
+          darkSum += drop / paperBg;
+          n++;
+        }
+      }
+    }
+    return n ? darkSum / n : 0;
+  }
+
+  function sampleAnswers(warpedGray, numQ) {
+    const layout = getBubbleLayout(numQ);
+    const answers = [];
+    const details = [];
+    for (const q of layout.questions) {
+      const paperBg = localPaperLevel(warpedGray, q);
+      const scores = q.bubbles.map(b => measureBubbleInk(warpedGray, b, paperBg));
+      const ranked = scores.map((s, c) => ({ s, c })).sort((a, b) => b.s - a.s);
+      const top = ranked[0];
+      const second = ranked[1];
+      let choice = -1; // -1 blank, -2 ambiguous, 0..3 selected
+      let status = 'blank';
+      let guess = top.c;
+      if (top.s < 0.14) {
+        choice = -1;
+        status = 'blank';
+        guess = -1;
+      } else if (second.s >= 0.13 && second.s >= top.s * 0.60) {
+        choice = -2;
+        status = 'ambiguous';
+      } else if (top.s < 0.21) {
+        choice = -2;
+        status = 'faint';
+      } else {
+        choice = top.c;
+        status = 'ok';
+      }
+      answers.push(choice);
+      details.push({ index: q.index, scores, choice, status, guess, confidence: Math.max(0, top.s - second.s) });
+    }
+    return { layout, answers, details };
+  }
+
+  // Refine target alignment slightly by checking if the 4 targets are flipped upside-down
+  function analyzeImageData(rgba, imgW, imgH, numQ, wantWarpRGBA) {
+    const gray = toGrayscale(rgba, imgW, imgH);
+    const ii = buildIntegral(gray, imgW, imgH);
+    const radius = Math.max(8, Math.round(Math.min(imgW, imgH) / 28));
+    let corners = null;
+    for (const offset of [12, 8, 18, 5]) {
+      const bin = adaptiveBinarize(gray, imgW, imgH, ii, radius, offset);
+      const finders = detectFinders(bin, imgW, imgH);
+      corners = pickStripCorners(finders, imgW, imgH);
+      if (corners) break;
+    }
+    if (!corners) return { found: false };
+
+    const dstCorners = TARGETS_MM.map(t => ({ x: t.x * PX_PER_MM, y: t.y * PX_PER_MM }));
+    const Hinv = computeHomography(dstCorners, corners);
+    if (!Hinv) return { found: false };
+
+    let warpedGray = warpStripGray(gray, imgW, imgH, Hinv);
+    let qrText = readSeatQR(warpedGray);
+    let flipped = false;
+
+    if (!qrText) {
+      const rotGray = rotateGray180(warpedGray);
+      const rotQR = readSeatQR(rotGray);
+      if (rotQR) {
+        warpedGray = rotGray;
+        qrText = rotQR;
+        flipped = true;
+        corners = [corners[2], corners[3], corners[0], corners[1]];
+      }
+    }
+
+    const Hfinal = flipped ? computeHomography(dstCorners, corners) : Hinv;
+    const sampled = sampleAnswers(warpedGray, numQ);
+    let seat = null;
+    let isKey = false;
+    if (qrText === 'KEY') {
+      isKey = true;
+      seat = 'KEY';
+    } else if (qrText && /^S(\d{1,3})$/i.test(qrText)) {
+      const n = Number(qrText.slice(1));
+      seat = n === 0 ? null : String(n).padStart(2, '0');
+    } else if (qrText) {
+      seat = qrText.slice(0, 6);
+    }
+
+    let warpedRGBA = null;
+    if (wantWarpRGBA && Hfinal) {
+      warpedRGBA = warpStripRGBA(rgba, imgW, imgH, Hfinal);
+    }
+
+    return {
+      found: true,
+      corners,
+      Hinv: Hfinal,
+      qrText: qrText || '',
+      seat,
+      isKey,
+      flipped,
+      numQ: sampled.layout.numQ,
+      layout: sampled.layout,
+      answers: sampled.answers,
+      details: sampled.details,
+      warpedRGBA
+    };
+  }
+
+  function gradeAnswers(answers, answerKey, maxScore) {
+    const n = answerKey.length;
+    const perQ = maxScore / n;
+    let correct = 0, wrong = 0, blank = 0, ambig = 0;
+    const items = [];
+    for (let i = 0; i < n; i++) {
+      const given = answers[i] ?? -1;
+      const key = answerKey[i] ?? 0;
+      let verdict = 'wrong';
+      if (given === -2) { verdict = 'ambig'; ambig++; }
+      else if (given === -1) { verdict = 'blank'; blank++; }
+      else if (given === key) { verdict = 'ok'; correct++; }
+      else { verdict = 'wrong'; wrong++; }
+      items.push({ index: i, given, key, verdict });
+    }
+    const rawScore = correct * perQ;
+    const score = Math.round(rawScore * 10) / 10;
+    return { score, maxScore, correct, wrong, blank, ambig, items };
+  }
+
+  // Draw AR red/green/amber overlay onto a canvas in EITHER camera coordinates (using HdstToSrc) or warped coordinates
+  function drawARMarks(ctx, layout, grade, Hmat, scaleX, scaleY) {
+    const mapPt = (mmX, mmY) => {
+      if (Hmat) {
+        const p = applyHomography(Hmat, mmX * PX_PER_MM, mmY * PX_PER_MM);
+        return { x: p.x * scaleX, y: p.y * scaleY };
+      }
+      return { x: mmX * PX_PER_MM * scaleX, y: mmY * PX_PER_MM * scaleY };
+    };
+
+    const rBase = layout.r * PX_PER_MM * scaleX * (Hmat ? 0.55 : 1.0);
+    // Estimate visual radius from adjacent bubble spacing when projected
+    ctx.save();
+    for (let i = 0; i < layout.questions.length; i++) {
+      const q = layout.questions[i];
+      const item = grade.items[i];
+      if (!item) continue;
+      let rad = rBase;
+      if (Hmat) {
+        const p0 = mapPt(q.bubbles[0].x, q.bubbles[0].y);
+        const p1 = mapPt(q.bubbles[0].x + q.bubbles[0].r, q.bubbles[0].y);
+        rad = Math.max(4, Math.hypot(p1.x - p0.x, p1.y - p0.y) * 1.15);
+      } else {
+        rad = q.bubbles[0].r * PX_PER_MM * scaleX * 1.18;
+      }
+
+      if (item.verdict === 'ok') {
+        const p = mapPt(q.bubbles[item.key].x, q.bubbles[item.key].y);
+        ctx.strokeStyle = '#189e5c';
+        ctx.fillStyle = 'rgba(24, 158, 92, 0.22)';
+        ctx.lineWidth = Math.max(2, rad * 0.24);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (item.verdict === 'wrong') {
+        const pg = mapPt(q.bubbles[item.given].x, q.bubbles[item.given].y);
+        ctx.strokeStyle = '#d63330';
+        ctx.fillStyle = 'rgba(214, 51, 48, 0.18)';
+        ctx.lineWidth = Math.max(2, rad * 0.24);
+        ctx.beginPath();
+        ctx.arc(pg.x, pg.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // X inside wrong pick
+        const d = rad * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(pg.x - d, pg.y - d); ctx.lineTo(pg.x + d, pg.y + d);
+        ctx.moveTo(pg.x + d, pg.y - d); ctx.lineTo(pg.x - d, pg.y + d);
+        ctx.stroke();
+        // Highlight correct bubble with green ring
+        const pk = mapPt(q.bubbles[item.key].x, q.bubbles[item.key].y);
+        ctx.strokeStyle = '#189e5c';
+        ctx.fillStyle = 'rgba(24, 158, 92, 0.18)';
+        ctx.beginPath();
+        ctx.arc(pk.x, pk.y, rad * 0.96, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (item.verdict === 'blank') {
+        const pk = mapPt(q.bubbles[item.key].x, q.bubbles[item.key].y);
+        ctx.strokeStyle = '#d63330';
+        ctx.setLineDash([Math.max(2, rad * 0.35), Math.max(2, rad * 0.28)]);
+        ctx.lineWidth = Math.max(1.8, rad * 0.22);
+        ctx.beginPath();
+        ctx.arc(pk.x, pk.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (item.verdict === 'ambig') {
+        const pk = mapPt(q.bubbles[item.key].x, q.bubbles[item.key].y);
+        ctx.strokeStyle = '#d4820a';
+        ctx.fillStyle = 'rgba(235, 160, 20, 0.25)';
+        ctx.lineWidth = Math.max(2, rad * 0.26);
+        ctx.beginPath();
+        ctx.arc(pk.x, pk.y, rad * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#9e5600';
+        ctx.font = `700 ${Math.max(10, Math.round(rad * 1.35))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', pk.x, pk.y + 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
+  function renderGradedStripCanvas(warpedRGBA, layout, grade) {
+    const c = document.createElement('canvas');
+    c.width = WARP_W;
+    c.height = WARP_H;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(WARP_W, WARP_H);
+    img.data.set(warpedRGBA);
+    ctx.putImageData(img, 0, 0);
+    drawARMarks(ctx, layout, grade, null, 1, 1);
+    return c;
+  }
+
+  const api = {
+    STRIP_W_MM, STRIP_H_MM, PX_PER_MM, WARP_W, WARP_H,
+    TARGET_SIZE_MM, TARGETS_MM, QR_BOX_MM, SEAT_LABEL_MM, CHOICES,
+    getBubbleLayout,
+    toGrayscale, buildIntegral, adaptiveBinarize, detectFinders, pickStripCorners,
+    computeHomography, applyHomography, warpStripGray, warpStripRGBA,
+    analyzeImageData, gradeAnswers, drawARMarks, renderGradedStripCanvas
+  };
+  root.PocketOMR = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+// Pure-JS printable strip generator (A4 8-up 1:1 PDF 1.4, Header Strip PNG)
+// and realistic synthetic camera-frame generator for Demo/Sample testing.
+(function (root) {
+  function drawCornerTarget(ctx, cx, cy, size) {
+    const mod = size / 7;
+    const x0 = cx - size / 2;
+    const y0 = cy - size / 2;
+    ctx.fillStyle = '#0c100e';
+    ctx.fillRect(x0, y0, size, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x0 + mod, y0 + mod, mod * 5, mod * 5);
+    ctx.fillStyle = '#0c100e';
+    ctx.fillRect(x0 + mod * 2, y0 + mod * 2, mod * 3, mod * 3);
+  }
+
+  function drawQRCode(ctx, x, y, size, text) {
+    const QR = root.PocketQR;
+    const grid = QR.encodeQR(text);
+    const mod = size / QR.SIZE;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - mod * 0.8, y - mod * 0.8, size + mod * 1.6, size + mod * 1.6);
+    ctx.fillStyle = '#0c100e';
+    for (let r = 0; r < QR.SIZE; r++) {
+      for (let c = 0; c < QR.SIZE; c++) {
+        if (grid[r][c]) {
+          ctx.fillRect(x + c * mod, y + r * mod, mod + 0.04, mod + 0.04);
+        }
+      }
+    }
+  }
+
+  // Draw one 196 x 34 mm answer strip onto ctx at (ox, oy) with scale pxPerMm.
+  // opts: { numQ, seatText ('01'..'99'|'KEY'|''), title, hintText, filledAnswers, strokeStyle, smudgeQuestion, cutLine }
+  function drawStrip(ctx, ox, oy, pxPerMm, opts) {
+    const OMR = root.PocketOMR;
+    const s = pxPerMm;
+    const W = OMR.STRIP_W_MM * s;
+    const H = OMR.STRIP_H_MM * s;
+    const layout = OMR.getBubbleLayout(opts.numQ || 10);
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // White paper base
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle scissor cut line at outer boundary
+    if (opts.cutLine !== false) {
+      ctx.save();
+      ctx.strokeStyle = '#9aa19b';
+      ctx.lineWidth = Math.max(1, 0.25 * s);
+      ctx.setLineDash([2.2 * s, 1.8 * s]);
+      ctx.strokeRect(0.2 * s, 0.2 * s, W - 0.4 * s, H - 0.4 * s);
+      ctx.restore();
+    }
+
+    // 4 Corner Finder Targets (8.4 x 8.4 mm, 1:1:3:1:1)
+    for (const t of OMR.TARGETS_MM) {
+      drawCornerTarget(ctx, t.x * s, t.y * s, OMR.TARGET_SIZE_MM * s);
+    }
+
+    // QR Code (genuine Version 1-M)
+    const seatStr = opts.isKey ? 'KEY'
+      : opts.seatNum > 0 ? 'S' + String(opts.seatNum).padStart(2, '0')
+      : 'S00';
+    drawQRCode(
+      ctx,
+      OMR.QR_BOX_MM.x * s,
+      OMR.QR_BOX_MM.y * s,
+      OMR.QR_BOX_MM.size * s,
+      seatStr
+    );
+
+    // Human-readable Seat Label / KEY badge next to QR
+    ctx.fillStyle = '#18221d';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (opts.isKey) {
+      ctx.fillStyle = '#225444';
+      ctx.fillRect(33.2 * s, 11.2 * s, 10.6 * s, 7.6 * s);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${3.3 * s}px system-ui, sans-serif`;
+      ctx.fillText('KEY', 38.5 * s, 15.1 * s);
+      ctx.fillStyle = '#4c5750';
+      ctx.font = `600 ${2.1 * s}px system-ui, sans-serif`;
+      ctx.fillText(opts.keyLabel || 'ANS', 38.5 * s, 21.8 * s);
+    } else {
+      ctx.font = `700 ${4.2 * s}px system-ui, sans-serif`;
+      const disp = opts.seatNum > 0 ? '#' + String(opts.seatNum).padStart(2, '0') : '#__';
+      ctx.fillText(disp, 38.6 * s, 14.2 * s);
+      ctx.strokeStyle = '#9aa19b';
+      ctx.lineWidth = Math.max(0.8, 0.22 * s);
+      ctx.beginPath();
+      ctx.moveTo(33.4 * s, 23.6 * s);
+      ctx.lineTo(43.8 * s, 23.6 * s);
+      ctx.stroke();
+      ctx.fillStyle = '#5c665f';
+      ctx.font = `500 ${1.9 * s}px system-ui, sans-serif`;
+      ctx.fillText(opts.seatWord || 'Seat', 38.6 * s, 20.8 * s);
+      ctx.fillText(opts.nameWord || 'Name', 38.6 * s, 26.2 * s);
+    }
+
+    // Small strip header line
+    ctx.fillStyle = '#334039';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${2.15 * s}px system-ui, sans-serif`;
+    const title = (opts.title || 'PocketOMR').slice(0, 26);
+    ctx.fillText(title, 46.5 * s, 3.6 * s);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#6c766f';
+    ctx.font = `500 ${1.7 * s}px system-ui, sans-serif`;
+    ctx.fillText(opts.hintText || `${layout.numQ}Q · ● Fill bubble`, 181.5 * s, 3.6 * s);
+
+    // Light divider between seat block and bubble grid
+    ctx.strokeStyle = '#d3d7d1';
+    ctx.lineWidth = Math.max(0.8, 0.22 * s);
+    ctx.beginPath();
+    ctx.moveTo(44.8 * s, 6.2 * s);
+    ctx.lineTo(44.8 * s, 29.8 * s);
+    ctx.stroke();
+
+    // Draw bubble grid with external A/B/C/D labels (bubble interiors stay pure white!)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (layout.mode === 'vertical') {
+      ctx.fillStyle = '#24302a';
+      ctx.font = `700 ${2.35 * s}px system-ui, sans-serif`;
+      for (let c = 0; c < 4; c++) {
+        ctx.fillText(OMR.CHOICES[c], layout.choiceAxisLabels[c].x * s, layout.choiceAxisLabels[c].y * s);
+      }
+      for (const q of layout.questions) {
+        ctx.fillStyle = '#2c3932';
+        ctx.font = `700 ${2.35 * s}px system-ui, sans-serif`;
+        ctx.fillText(q.label, q.headerX * s, q.headerY * s);
+        for (const b of q.bubbles) {
+          ctx.beginPath();
+          ctx.arc(b.x * s, b.y * s, b.r * s, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = '#3c4740';
+          ctx.lineWidth = Math.max(1, 0.28 * s);
+          ctx.stroke();
+        }
+      }
+    } else {
+      for (const gh of layout.groupHeaders) {
+        ctx.fillStyle = '#4a564f';
+        ctx.font = `700 ${1.9 * s}px system-ui, sans-serif`;
+        for (const lbl of gh.labels) {
+          ctx.fillText(lbl.text, lbl.x * s, lbl.y * s);
+        }
+      }
+      for (const q of layout.questions) {
+        ctx.fillStyle = '#24302a';
+        ctx.textAlign = 'right';
+        ctx.font = `700 ${2.05 * s}px system-ui, sans-serif`;
+        ctx.fillText(q.label, (q.headerX + 2.8) * s, q.headerY * s);
+        ctx.textAlign = 'center';
+        for (const b of q.bubbles) {
+          ctx.beginPath();
+          ctx.arc(b.x * s, b.y * s, b.r * s, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = '#3c4740';
+          ctx.lineWidth = Math.max(1, 0.26 * s);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Optional filled marks (for Answer Key printout preview or Synthetic Demo frames!)
+    if (Array.isArray(opts.filledAnswers)) {
+      const ink = opts.inkColor || '#262b2d'; // 2B graphite or blue ballpoint
+      const jitter = opts.jitter || 0;
+      for (const q of layout.questions) {
+        const pick = opts.filledAnswers[q.index];
+        if (pick >= 0 && pick < 4) {
+          const b = q.bubbles[pick];
+          drawFilledBubble(ctx, b.x * s, b.y * s, b.r * s, ink, opts.fillStrength ?? 0.92, jitter * s);
+        } else if (Array.isArray(pick)) {
+          // Multi-mark smudge for ambiguous test cases
+          for (const [ch, strength] of pick) {
+            const b = q.bubbles[ch];
+            if (b) drawFilledBubble(ctx, b.x * s, b.y * s, b.r * s, ink, strength, jitter * s);
+          }
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawFilledBubble(ctx, cx, cy, r, color, strength, jitter) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.1, Math.min(1, strength));
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + (Math.random() - 0.5) * jitter,
+      cy + (Math.random() - 0.5) * jitter,
+      r * 0.88,
+      r * 0.84,
+      (Math.random() - 0.5) * 0.4,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function generateHeaderStripDataURL(opts) {
+    const OMR = root.PocketOMR;
+    const scale = 9; // ~228 DPI crisp Word/Docs header PNG (1764 x 306 px)
+    const c = document.createElement('canvas');
+    c.width = OMR.STRIP_W_MM * scale;
+    c.height = OMR.STRIP_H_MM * scale;
+    const ctx = c.getContext('2d');
+    drawStrip(ctx, 0, 0, scale, { ...opts, cutLine: true });
+    return c.toDataURL('image/png');
+  }
+
+  // Render an A4 page (210 x 297 mm) containing 8 horizontal 196 x 34 mm strips
+  function renderA4PageCanvas(pageOpts) {
+    const OMR = root.PocketOMR;
+    const dpiScale = pageOpts.pxPerMm || 7; // 1470 x 2079 px (~178 DPI, crisp & compact PDF!)
+    const pageW = Math.round(210 * dpiScale);
+    const pageH = Math.round(297 * dpiScale);
+    const c = document.createElement('canvas');
+    c.width = pageW;
+    c.height = pageH;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pageW, pageH);
+
+    // Top instruction band (12 mm tall)
+    ctx.fillStyle = '#24302a';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${3.0 * dpiScale}px system-ui, sans-serif`;
+    ctx.fillText(pageOpts.sheetHeader || 'PocketOMR · A4 (8 strips / page)', 7 * dpiScale, 5.2 * dpiScale);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#5c665f';
+    ctx.font = `500 ${2.1 * dpiScale}px system-ui, sans-serif`;
+    ctx.fillText(pageOpts.scaleNote || 'Print at 100% Actual Size · Cut on dashed lines', 203 * dpiScale, 5.2 * dpiScale);
+
+    ctx.strokeStyle = '#d3d7d1';
+    ctx.lineWidth = Math.max(1, 0.2 * dpiScale);
+    ctx.beginPath();
+    ctx.moveTo(7 * dpiScale, 9.2 * dpiScale);
+    ctx.lineTo(203 * dpiScale, 9.2 * dpiScale);
+    ctx.stroke();
+
+    const ox = (210 - OMR.STRIP_W_MM) / 2 * dpiScale; // 7 mm left/right margin
+    const topY = 12.0;
+    const gapY = 0.6;
+    for (let i = 0; i < pageOpts.strips.length && i < 8; i++) {
+      const sy = (topY + i * (OMR.STRIP_H_MM + gapY)) * dpiScale;
+      drawStrip(ctx, ox, sy, dpiScale, pageOpts.strips[i]);
+    }
+    return c;
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  // Pure-JS PDF 1.4 writer embedding JPEG-compressed A4 pages (exact 595.28 x 841.89 pt = 210 x 297 mm)
+  function buildPdfFromJpegs(pages) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const offsets = [0]; // obj 0 placeholder
+    let pos = 0;
+
+    function pushBytes(arr) {
+      parts.push(arr);
+      pos += arr.length;
+    }
+    function pushStr(str) {
+      pushBytes(enc.encode(str));
+    }
+    function startObj(id) {
+      offsets[id] = pos;
+      pushStr(id + ' 0 obj\n');
+    }
+    function endObj() {
+      pushStr('\nendobj\n');
+    }
+
+    pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+    // Objects: 1 = Catalog, 2 = Pages, then per page (imgObj, contentObj, pageObj)
+    const pageObjIds = [];
+    const pageEntries = [];
+    let nextId = 3;
+    for (const pg of pages) {
+      const imgId = nextId++;
+      const contentId = nextId++;
+      const pageId = nextId++;
+      pageObjIds.push(pageId);
+      pageEntries.push({ pg, imgId, contentId, pageId });
+    }
+
+    startObj(1);
+    pushStr('<< /Type /Catalog /Pages 2 0 R >>');
+    endObj();
+
+    startObj(2);
+    pushStr(`<< /Type /Pages /Kids [${pageObjIds.map(id => id + ' 0 R').join(' ')}] /Count ${pageObjIds.length} >>`);
+    endObj();
+
+    const a4W = '595.28';
+    const a4H = '841.89';
+    for (const e of pageEntries) {
+      startObj(e.imgId);
+      pushStr(
+        `<< /Type /XObject /Subtype /Image /Width ${e.pg.width} /Height ${e.pg.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${e.pg.jpeg.length} >>\nstream\n`
+      );
+      pushBytes(e.pg.jpeg);
+      pushStr('\nendstream');
+      endObj();
+
+      const stream = `q\n${a4W} 0 0 ${a4H} 0 0 cm\n/Im0 Do\nQ\n`;
+      const streamBytes = enc.encode(stream);
+      startObj(e.contentId);
+      pushStr(`<< /Length ${streamBytes.length} >>\nstream\n`);
+      pushBytes(streamBytes);
+      pushStr('\nendstream');
+      endObj();
+
+      startObj(e.pageId);
+      pushStr(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${a4W} ${a4H}] ` +
+        `/Resources << /XObject << /Im0 ${e.imgId} 0 R >> >> /Contents ${e.contentId} 0 R >>`
+      );
+      endObj();
+    }
+
+    const xrefPos = pos;
+    const total = nextId;
+    pushStr(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) {
+      pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+    }
+    pushStr(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+
+  function generateA4PdfBlob(opts) {
+    const startSeat = Number(opts.startSeat) || 1;
+    const totalStrips = Math.max(1, Math.min(80, Number(opts.totalStrips) || 8));
+    const blankSeats = Boolean(opts.blankSeats);
+    const includeKey = Boolean(opts.includeKey);
+
+    const queue = [];
+    if (includeKey) {
+      queue.push({
+        numQ: opts.numQ,
+        isKey: true,
+        title: opts.title,
+        keyLabel: opts.keyLabel,
+        hintText: opts.hintText,
+        filledAnswers: opts.answerKey
+      });
+    }
+    for (let i = 0; i < totalStrips; i++) {
+      queue.push({
+        numQ: opts.numQ,
+        isKey: false,
+        seatNum: blankSeats ? 0 : startSeat + i,
+        title: opts.title,
+        seatWord: opts.seatWord,
+        nameWord: opts.nameWord,
+        hintText: opts.hintText
+      });
+    }
+
+    const pages = [];
+    for (let p = 0; p < queue.length; p += 8) {
+      const slice = queue.slice(p, p + 8);
+      const canvas = renderA4PageCanvas({
+        pxPerMm: 7,
+        sheetHeader: opts.sheetHeader + ` (${Math.floor(p / 8) + 1}/${Math.ceil(queue.length / 8)})`,
+        scaleNote: opts.scaleNote,
+        strips: slice
+      });
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+      const jpeg = base64ToBytes(dataUrl.split(',')[1]);
+      pages.push({ width: canvas.width, height: canvas.height, jpeg });
+    }
+    return buildPdfFromJpegs(pages);
+  }
+
+  // Generate a realistic tilted + shadow-gradient classroom camera photo of a filled strip
+  // for Demo Mode and automated end-to-end verification through the real CV pipeline.
+  function generateSyntheticExamFrame(opts) {
+    const OMR = root.PocketOMR;
+    const stripScale = 4; // 784 x 136 strip canvas
+    const stripCanvas = document.createElement('canvas');
+    stripCanvas.width = OMR.STRIP_W_MM * stripScale;
+    stripCanvas.height = OMR.STRIP_H_MM * stripScale;
+    const sctx = stripCanvas.getContext('2d');
+    drawStrip(sctx, 0, 0, stripScale, {
+      numQ: opts.numQ,
+      seatNum: opts.seatNum,
+      isKey: opts.isKey,
+      title: opts.title || 'Quiz',
+      seatWord: opts.seatWord || 'Seat',
+      nameWord: opts.nameWord || 'Name',
+      filledAnswers: opts.filledAnswers,
+      inkColor: opts.inkColor || '#2f3438',
+      fillStrength: opts.fillStrength ?? 0.88,
+      jitter: 0.25,
+      cutLine: true
+    });
+
+    // Place onto desk background with slight tilt, shadow gradient, and optional 180-deg flip
+    const W = opts.frameW || 960;
+    const H = opts.frameH || 420;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // Warm classroom wooden desk background
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#c8b69b');
+    bg.addColorStop(1, '#9c8a71');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle paper drop shadow & affine tilt
+    const angle = opts.angleRad ?? ((opts.seatNum || 1) % 2 === 0 ? 0.045 : -0.04) + (opts.upsideDown ? Math.PI : 0);
+    const drawW = W * (opts.scale || 0.84);
+    const drawH = drawW * (OMR.STRIP_H_MM / OMR.STRIP_W_MM);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(angle);
+    ctx.shadowColor = 'rgba(20, 16, 10, 0.35)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.shadowColor = 'transparent';
+    ctx.drawImage(stripCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    // Realistic uneven indoor diagonal shadow across right side of paper
+    if (opts.shadow !== false) {
+      const sh = ctx.createLinearGradient(0, 0, W, H * 0.6);
+      sh.addColorStop(0, 'rgba(255, 250, 238, 0.06)');
+      sh.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+      sh.addColorStop(1, 'rgba(18, 22, 20, 0.24)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(0, 0, W, H);
+    }
+    return canvas;
+  }
+
+  // Render a shareable Parent Grading Card PNG (rectified strip + AR marks + score summary)
+  function renderParentCardCanvas(record, exam, labels) {
+    const W = 1080;
+    const H = 640;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    // Warm Muji paper card background
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fffdf8';
+    ctx.strokeStyle = '#d8d4c7';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(32, 32, W - 64, H - 64, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top bar: Exam title + seat badge + big score
+    ctx.fillStyle = '#225444';
+    ctx.font = '700 32px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(exam.title || 'PocketOMR', 72, 96);
+
+    ctx.fillStyle = '#5c665f';
+    ctx.font = '500 22px system-ui, sans-serif';
+    const seatDisp = record.seat ? `${labels.seat} #${record.seat}` : labels.unassigned;
+    ctx.fillText(`${seatDisp}  ·  ${record.gradedDate || ''}`, 72, 138);
+
+    // Score pill
+    const pct = record.maxScore > 0 ? record.score / record.maxScore : 0;
+    ctx.fillStyle = pct >= 0.6 ? '#1f7a4c' : '#b8322f';
+    ctx.beginPath();
+    ctx.roundRect(W - 290, 66, 218, 96, 18);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 54px system-ui, sans-serif';
+    ctx.fillText(`${record.score}`, W - 181, 108);
+    ctx.font = '500 18px system-ui, sans-serif';
+    ctx.fillText(`/ ${record.maxScore}`, W - 181, 144);
+
+    // Embedded graded strip image area
+    const sx = 72, sy = 190, sw = W - 144, sh = Math.round(sw * (34 / 196));
+    ctx.fillStyle = '#ebe7dc';
+    ctx.beginPath();
+    ctx.roundRect(sx - 6, sy - 6, sw + 12, sh + 12, 14);
+    ctx.fill();
+    if (record.gradedImg) {
+      ctx.drawImage(record.gradedImg, sx, sy, sw, sh);
+    }
+
+    // Breakdown pills below strip
+    const by = sy + sh + 52;
+    ctx.textAlign = 'left';
+    ctx.font = '700 24px system-ui, sans-serif';
+    ctx.fillStyle = '#1f7a4c';
+    ctx.fillText(`● ${labels.correct}: ${record.correct}`, 72, by);
+    ctx.fillStyle = '#b8322f';
+    ctx.fillText(`✕ ${labels.wrong}: ${record.wrong}`, 290, by);
+    ctx.fillStyle = '#6c766f';
+    ctx.fillText(`○ ${labels.blank}: ${record.blank}`, 495, by);
+    ctx.fillStyle = '#b46d0d';
+    ctx.fillText(`? ${labels.ambig}: ${record.ambig}`, 700, by);
+
+    // Missed question summary
+    const missed = [];
+    for (const item of record.items) {
+      if (item.verdict !== 'ok') {
+        const g = item.given >= 0 ? root.PocketOMR.CHOICES[item.given] : (item.given === -1 ? '—' : '?');
+        const k = root.PocketOMR.CHOICES[item.key];
+        missed.push(`Q${item.index + 1}(${g}→${k})`);
+      }
+    }
+    ctx.fillStyle = '#24302a';
+    ctx.font = '600 22px system-ui, sans-serif';
+    const missLine = missed.length
+      ? `${labels.review}: ${missed.slice(0, 8).join('  ')}${missed.length > 8 ? ' …' : ''}`
+      : labels.perfect;
+    ctx.fillText(missLine, 72, by + 56, W - 144);
+
+    // Privacy footer
+    ctx.strokeStyle = '#e2dfd4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(72, H - 92);
+    ctx.lineTo(W - 72, H - 92);
+    ctx.stroke();
+    ctx.fillStyle = '#6c766f';
+    ctx.font = '500 18px system-ui, sans-serif';
+    ctx.fillText(labels.privacyNote, 72, H - 62);
+    ctx.textAlign = 'right';
+    const ver = (typeof RELEASE !== 'undefined' && RELEASE) ? RELEASE : 'v002';
+    ctx.fillText(`PocketOMR · ${ver} · Beta`, W - 72, H - 62);
+    return c;
+  }
+
+  const api = {
+    drawStrip,
+    generateHeaderStripDataURL,
+    renderA4PageCanvas,
+    generateA4PdfBlob,
+    generateSyntheticExamFrame,
+    renderParentCardCanvas
+  };
+  root.PocketSheet = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const LANG_KEY = 'pocket-omr.language';
+const DATA_KEY = 'pocket-omr.data.v1';
+const SCHEMA_VERSION = 1;
+const MAX_THUMBS = 36;
+
+// Global error escape hatch — never leave users on a dead screen
+window.addEventListener('error', () => {
+  const b = el('errBanner');
+  if (b) b.hidden = false;
+});
+window.addEventListener('unhandledrejection', () => {
+  const b = el('errBanner');
+  if (b) b.hidden = false;
+});
+
+function defaultKeyFor(n) {
+  const base = [0, 1, 2, 3, 1, 0, 2, 3, 0, 1, 2, 0, 3, 1, 2, 3, 0, 1, 3, 2];
+  return base.slice(0, n);
+}
+
+const DEFAULT_EXAM = {
+  title: 'Unit 3 Quiz',
+  numQ: 10,
+  maxScore: 100,
+  answerKey: defaultKeyFor(10)
+};
+
+let state = loadState();
+let activeTab = 'scan';
+let sortMode = 'seat';
+let soundEnabled = true;
+let audioCtx = null;
+
+let isCameraActive = false;
+let cameraStream = null;
+let rafId = null;
+let lastFrameTime = 0;
+let consensusSig = '';
+let consensusCount = 0;
+let lastLockedSig = '';
+let lastLockedAt = 0;
+let pendingDuplicate = null;
+let activeRecordId = null;
+let lastScanRecordId = null;
+let demoCounter = 0;
+let undoSnapshot = null; // { records, exam? }
+let toastTimer = null;
+let currentWarpCache = new Map(); // recordId -> { warpedRGBA, layout, gradedCanvas }
+
+const language = el('language');
+const helpDialog = el('helpDialog');
+const detailDialog = el('detailDialog');
+let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { langChoice ||= matchLanguage(localStorage.getItem('archive:pocket-omr:v002:' + LANG_KEY)); } catch {}
+
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  language.add(new Option(text.name, code));
+}
+
+function activeLang() {
+  return langChoice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function tr(key, vars) {
+  const code = activeLang();
+  const dict = messages[code] || messages.en;
+  let str = dict[key] ?? messages.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) str = str.replaceAll('{' + k + '}', String(v));
+  }
+  return str;
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:pocket-omr:v002:' + DATA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.schemaVersion === SCHEMA_VERSION && parsed.exam && Array.isArray(parsed.records)) {
+        const numQ = [5, 10, 15, 20].includes(parsed.exam.numQ) ? parsed.exam.numQ : 10;
+        const key = Array.isArray(parsed.exam.answerKey) && parsed.exam.answerKey.length === numQ
+          ? parsed.exam.answerKey.map(v => (v >= 0 && v < 4 ? v : 0))
+          : defaultKeyFor(numQ);
+        return {
+          schemaVersion: SCHEMA_VERSION,
+          exam: {
+            title: String(parsed.exam.title || DEFAULT_EXAM.title).slice(0, 40),
+            numQ,
+            maxScore: Math.max(5, Math.min(1000, Number(parsed.exam.maxScore) || 100)),
+            answerKey: key
+          },
+          records: parsed.records.filter(r => r && typeof r.id === 'string' && Array.isArray(r.answers)),
+          sound: parsed.sound !== false
+        };
+      }
+    }
+  } catch { /* fallback to fresh state */ }
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    exam: { ...DEFAULT_EXAM, answerKey: DEFAULT_EXAM.answerKey.slice() },
+    records: [],
+    sound: true
+  };
+}
+
+function saveState() {
+  try {
+    // Keep thumbnails lean so storage never blows up
+    const trimmed = state.records.map((r, idx) => {
+      if (idx < state.records.length - MAX_THUMBS && r.thumb) {
+        return { ...r, thumb: '' };
+      }
+      return r;
+    });
+    const payload = JSON.stringify({
+      schemaVersion: SCHEMA_VERSION,
+      exam: state.exam,
+      records: trimmed,
+      sound: soundEnabled
+    });
+    localStorage.setItem('archive:pocket-omr:v002:' + DATA_KEY, payload);
+  } catch {
+    // Retry without thumbnails if quota exceeded
+    try {
+      const bare = state.records.map(r => ({ ...r, thumb: '' }));
+      localStorage.setItem('archive:pocket-omr:v002:' + DATA_KEY, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        exam: state.exam,
+        records: bare,
+        sound: soundEnabled
+      }));
+    } catch { /* safe ignore in strict private mode */ }
+  }
+}
+
+soundEnabled = state.sound !== false;
+
+function playChime(type) {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    if (!audioCtx) audioCtx = new AudioCtor();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    if (type === 'warn') {
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(440, now + 0.08);
+    } else if (type === 'dup') {
+      osc.frequency.setValueAtTime(380, now);
+    } else {
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.09);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  } catch { /* ignore blocked audio */ }
+}
+
+function hideToast() {
+  const t = el('toast');
+  if (!t) return;
+  try {
+    if (typeof t.hidePopover === 'function' && t.matches(':popover-open')) t.hidePopover();
+  } catch { /* ignore */ }
+  t.hidden = true;
+}
+
+function showToast(text, withUndo) {
+  clearTimeout(toastTimer);
+  const t = el('toast');
+  el('toastText').textContent = text;
+  el('toastUndoBtn').hidden = !withUndo;
+  t.hidden = false;
+  try {
+    if (typeof t.showPopover === 'function') t.showPopover();
+  } catch { /* fallback to fixed overlay */ }
+  toastTimer = setTimeout(() => {
+    hideToast();
+    if (!withUndo) undoSnapshot = null;
+  }, withUndo ? 5500 : 1900);
+}
+
+function setGuideVisible(visible) {
+  const g = el('guideOverlay');
+  if (g) g.hidden = !visible;
+}
+
+function updateExamSpecBar() {
+  const node = el('examSpecText');
+  if (!node) return;
+  node.textContent = tr('examSpecSummary', {
+    title: state.exam.title,
+    n: state.exam.numQ,
+    max: state.exam.maxScore
+  });
+}
+
+function renderRichText(node, raw) {
+  node.replaceChildren();
+  const parts = String(raw).split(/(\*\*[^*]+\*\*)/g);
+  for (const part of parts) {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      const b = document.createElement('strong');
+      b.textContent = part.slice(2, -2);
+      node.append(b);
+    } else if (part) {
+      node.append(document.createTextNode(part));
+    }
+  }
+}
+
+function translateUI() {
+  const code = activeLang();
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appName;
+  language.options[0].textContent = t.auto;
+  language.value = langChoice || 'auto';
+  el('version').textContent = RELEASE + ' · ' + t.betaBadge;
+  el('language').setAttribute('aria-label', t.language);
+  el('help').setAttribute('aria-label', t.help);
+  el('close').setAttribute('aria-label', t.close);
+  el('closeDetailBtn').setAttribute('aria-label', t.close);
+  el('shareAppBtn').setAttribute('aria-label', t.shareApp);
+  el('examTitleInput').placeholder = t.examTitlePlaceholder;
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const k = node.dataset.text;
+    if (t[k]) node.textContent = t[k];
+  }
+  for (const node of document.querySelectorAll('[data-rich]')) {
+    const k = node.dataset.rich;
+    if (t[k]) renderRichText(node, t[k]);
+  }
+  el('btnToggleCam').textContent = isCameraActive ? tr('stopCamera') : tr('startCamera');
+  el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
+  el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+  updateExamSpecBar();
+  updatePointsPerQLabel();
+  renderAnswerKey();
+  renderClassPanel();
+  renderPrintPreview();
+  if (lastScanRecordId) renderLastScanCard();
+}
+
+language.onchange = () => {
+  langChoice = matchLanguage(language.value);
+  try {
+    if (langChoice) localStorage.setItem('archive:pocket-omr:v002:' + LANG_KEY, langChoice);
+    else localStorage.removeItem('archive:pocket-omr:v002:' + LANG_KEY);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translateUI();
+};
+window.addEventListener('languagechange', () => { if (!langChoice) translateUI(); });
+
+// Tabs
+function switchTab(tab) {
+  activeTab = tab;
+  const map = {
+    scan: ['tabBtnScan', 'panelScan'],
+    key: ['tabBtnKey', 'panelKey'],
+    class: ['tabBtnClass', 'panelClass'],
+    print: ['tabBtnPrint', 'panelPrint']
+  };
+  for (const [k, [btnId, panelId]] of Object.entries(map)) {
+    const on = k === tab;
+    el(btnId).setAttribute('aria-selected', on ? 'true' : 'false');
+    el(panelId).hidden = !on;
+  }
+  if (tab === 'class') renderClassPanel();
+  if (tab === 'print') renderPrintPreview();
+  if (tab !== 'scan' && isCameraActive) stopCamera();
+}
+for (const id of ['tabBtnScan', 'tabBtnKey', 'tabBtnClass', 'tabBtnPrint']) {
+  el(id).addEventListener('click', () => switchTab(el(id).dataset.tab));
+}
+el('btnGoScan').addEventListener('click', () => switchTab('scan'));
+el('btnOpenClass').addEventListener('click', () => switchTab('class'));
+el('examSpecBar').addEventListener('click', () => switchTab('key'));
+
+// Help & error banner
+el('help').onclick = () => helpDialog.showModal();
+el('errReloadBtn').onclick = () => {
+  el('errBanner').hidden = true;
+  if (isCameraActive) stopCamera();
+  translateUI();
+  drawIdleViewport();
+};
+document.addEventListener('keydown', e => {
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.key === '?' && !helpDialog.open && !detailDialog.open) {
+    e.preventDefault();
+    helpDialog.showModal();
+  }
+});
+
+// Share app (R053)
+el('shareAppBtn').addEventListener('click', async () => {
+  const url = location.protocol === 'file:' ? 'https://peterkuo.github.io/pocket-omr/' : location.href.split('#')[0];
+  const shareData = { title: tr('appName'), text: tr('shareText'), url };
+  if (navigator.share) {
+    try { await navigator.share(shareData); return; } catch { /* fall through to clipboard */ }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(tr('copiedToast'));
+  } catch {
+    showToast(url);
+  }
+});
+
+// Idle placeholder canvas artwork
+function drawIdleViewport() {
+  setGuideVisible(true);
+  const canvas = el('scanCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#1d2621';
+  ctx.fillRect(0, 0, W, H);
+  // Subtle sample strip silhouette inside viewport so users immediately understand orientation
+  const dw = W * 0.80;
+  const dh = dw * (PocketOMR.STRIP_H_MM / PocketOMR.STRIP_W_MM);
+  const x0 = (W - dw) / 2, y0 = (H - dh) / 2;
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  PocketSheet.drawStrip(ctx, x0, y0, dw / PocketOMR.STRIP_W_MM, {
+    numQ: state.exam.numQ,
+    seatNum: 1,
+    title: state.exam.title,
+    hintText: tr('printHintText', { n: state.exam.numQ }),
+    seatWord: tr('seatWord'),
+    nameWord: tr('nameWord'),
+    cutLine: false
+  });
+  ctx.restore();
+}
+
+function setStatus(msg, tone) {
+  const p = el('statusPill');
+  p.textContent = msg;
+  p.className = 'status-pill' + (tone ? ' ' + tone : '');
+}
+
+// Answer Key Editor
+function updatePointsPerQLabel() {
+  const pts = Math.round((state.exam.maxScore / state.exam.numQ) * 100) / 100;
+  el('ptsPerQLabel').textContent = tr('pointsPerQ', { pts });
+}
+
+function renderAnswerKey() {
+  el('examTitleInput').value = state.exam.title;
+  el('numQSelect').value = String(state.exam.numQ);
+  el('maxScoreInput').value = String(state.exam.maxScore);
+  updatePointsPerQLabel();
+
+  const grid = el('answerKeyGrid');
+  grid.replaceChildren();
+  for (let i = 0; i < state.exam.numQ; i++) {
+    const row = document.createElement('div');
+    row.className = 'key-row';
+    const qn = document.createElement('span');
+    qn.className = 'qnum';
+    qn.textContent = 'Q' + (i + 1);
+    row.append(qn);
+    for (let c = 0; c < 4; c++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt-btn' + (state.exam.answerKey[i] === c ? ' picked' : '');
+      btn.textContent = PocketOMR.CHOICES[c];
+      btn.setAttribute('aria-pressed', state.exam.answerKey[i] === c ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        state.exam.answerKey[i] = c;
+        regradeAllRecords();
+        saveState();
+        renderAnswerKey();
+        renderPrintPreview();
+      });
+      row.append(btn);
+    }
+    grid.append(row);
+  }
+}
+
+el('examTitleInput').addEventListener('input', () => {
+  state.exam.title = el('examTitleInput').value.trim().slice(0, 40) || tr('examTitlePlaceholder');
+  saveState();
+  updateExamSpecBar();
+  renderPrintPreview();
+});
+
+el('numQSelect').addEventListener('change', () => {
+  const n = Number(el('numQSelect').value) || 10;
+  const old = state.exam.answerKey;
+  const next = defaultKeyFor(n);
+  for (let i = 0; i < Math.min(old.length, n); i++) next[i] = old[i];
+  state.exam.numQ = n;
+  state.exam.answerKey = next;
+  // Re-align existing records length if any
+  for (const r of state.records) {
+    while (r.answers.length < n) r.answers.push(-1);
+    if (r.answers.length > n) r.answers = r.answers.slice(0, n);
+  }
+  regradeAllRecords();
+  saveState();
+  updateExamSpecBar();
+  renderAnswerKey();
+  renderPrintPreview();
+  if (!isCameraActive && !lastScanRecordId) drawIdleViewport();
+});
+
+el('maxScoreInput').addEventListener('change', () => {
+  const v = Math.max(5, Math.min(1000, Number(el('maxScoreInput').value) || 100));
+  state.exam.maxScore = v;
+  el('maxScoreInput').value = String(v);
+  regradeAllRecords();
+  saveState();
+  updateExamSpecBar();
+  updatePointsPerQLabel();
+  renderClassPanel();
+});
+
+el('btnResetKey').addEventListener('click', () => {
+  state.exam.answerKey = defaultKeyFor(state.exam.numQ);
+  regradeAllRecords();
+  saveState();
+  renderAnswerKey();
+  renderPrintPreview();
+  showToast(tr('presetDemoKey'));
+});
+
+function rebuildGradedAssets(rec) {
+  const entry = currentWarpCache.get(rec.id);
+  if (!entry || !entry.warpedRGBA) return;
+  const layout = entry.layout && entry.layout.numQ === state.exam.numQ
+    ? entry.layout
+    : PocketOMR.getBubbleLayout(state.exam.numQ);
+  const { thumb, canvas } = makeGradedThumb(entry.warpedRGBA, layout, rec);
+  entry.layout = layout;
+  entry.gradedCanvas = canvas;
+  if (thumb) rec.thumb = thumb;
+}
+
+function regradeAllRecords() {
+  for (const r of state.records) {
+    const g = PocketOMR.gradeAnswers(r.answers, state.exam.answerKey, state.exam.maxScore);
+    Object.assign(r, {
+      score: g.score,
+      maxScore: g.maxScore,
+      correct: g.correct,
+      wrong: g.wrong,
+      blank: g.blank,
+      ambig: g.ambig,
+      items: g.items
+    });
+    rebuildGradedAssets(r);
+  }
+  updateClassBadge();
+  if (lastScanRecordId) renderLastScanCard();
+  if (detailDialog.open && activeRecordId) {
+    const activeRec = state.records.find(r => r.id === activeRecordId);
+    if (activeRec) renderDetailModal(activeRec);
+  }
+}
+
+function updateClassBadge() {
+  el('classCountBadge').textContent = String(state.records.length);
+}
+
+// Record creation & persistence
+function makeGradedThumb(warpedRGBA, layout, grade) {
+  if (!warpedRGBA) return { thumb: '', canvas: null };
+  const full = PocketOMR.renderGradedStripCanvas(warpedRGBA, layout, grade);
+  // Downscale thumbnail for browser storage efficiency (~12-18KB JPEG)
+  const tc = document.createElement('canvas');
+  tc.width = 490;
+  tc.height = 85;
+  tc.getContext('2d').drawImage(full, 0, 0, tc.width, tc.height);
+  return { thumb: tc.toDataURL('image/jpeg', 0.72), canvas: full };
+}
+
+function commitScan(scanResult, allowOverwrite, extraOpts) {
+  if (scanResult.isKey) {
+    const picked = scanResult.answers.map(a => (a >= 0 && a < 4 ? a : 0));
+    state.exam.answerKey = picked;
+    regradeAllRecords();
+    saveState();
+    renderAnswerKey();
+    setStatus(tr('statusKeyScanned', { n: picked.length }), 'ok');
+    playChime('ok');
+    showToast(tr('statusKeyScanned', { n: picked.length }));
+    return null;
+  }
+
+  const grade = PocketOMR.gradeAnswers(scanResult.answers, state.exam.answerKey, state.exam.maxScore);
+  const existing = scanResult.seat ? state.records.find(r => r.seat === scanResult.seat) : null;
+
+  if (existing && !allowOverwrite) {
+    pendingDuplicate = { scanResult, existingId: existing.id };
+    el('dupActionRow').hidden = false;
+    el('btnUpdateDup').textContent = tr('updateExisting', { seat: scanResult.seat });
+    setStatus(tr('statusDuplicate', { seat: scanResult.seat }), 'warn');
+    playChime('dup');
+    return existing;
+  }
+
+  pendingDuplicate = null;
+  el('dupActionRow').hidden = true;
+
+  const id = existing ? existing.id : 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  const { thumb, canvas } = makeGradedThumb(scanResult.warpedRGBA, scanResult.layout, grade);
+  if (scanResult.warpedRGBA || canvas) {
+    currentWarpCache.set(id, {
+      warpedRGBA: scanResult.warpedRGBA || null,
+      layout: scanResult.layout || null,
+      gradedCanvas: canvas || null
+    });
+  }
+
+  const rec = {
+    id,
+    seat: scanResult.seat || '',
+    answers: scanResult.answers.slice(),
+    gradedAt: new Date().toISOString(),
+    gradedDate: new Date().toLocaleDateString(activeLang() === 'zh-TW' ? 'zh-TW' : 'en-CA'),
+    flipped: Boolean(scanResult.flipped),
+    isDemo: Boolean(extraOpts?.isDemo),
+    thumb,
+    ...grade
+  };
+
+  if (existing) {
+    const idx = state.records.findIndex(r => r.id === existing.id);
+    if (idx >= 0) state.records[idx] = rec;
+  } else {
+    state.records.push(rec);
+  }
+  lastScanRecordId = rec.id;
+  saveState();
+  updateClassBadge();
+  renderLastScanCard();
+
+  const seatDisp = rec.seat || '--';
+  const statusMsg = rec.ambig > 0
+    ? `${tr('statusLocked', { seat: seatDisp, score: rec.score })} · ${tr('statusNeedReview', { n: rec.ambig })}`
+    : tr('statusLocked', { seat: seatDisp, score: rec.score }) + (rec.flipped ? ' · ' + tr('statusFlipped') : '');
+  setStatus(statusMsg, rec.ambig > 0 ? 'warn' : 'ok');
+  playChime(rec.ambig > 0 ? 'warn' : 'ok');
+  return rec;
+}
+
+function renderLastScanCard() {
+  const rec = state.records.find(r => r.id === lastScanRecordId);
+  const card = el('lastScanCard');
+  if (!rec) { card.hidden = true; return; }
+  card.hidden = false;
+  el('lastSeatInput').value = rec.seat;
+  el('lastScoreVal').textContent = String(rec.score);
+  el('lastScoreMax').textContent = '/' + rec.maxScore;
+
+  const flagged = rec.items.filter(it => it.verdict === 'ambig');
+  const wrap = el('reviewStripWrap');
+  const rows = el('reviewRows');
+  rows.replaceChildren();
+  if (flagged.length === 0) {
+    wrap.hidden = true;
+  } else {
+    wrap.hidden = false;
+    for (const item of flagged) {
+      const r = document.createElement('div');
+      r.className = 'review-row';
+      const qn = document.createElement('span');
+      qn.className = 'qnum';
+      qn.textContent = 'Q' + (item.index + 1);
+      r.append(qn);
+      for (let c = 0; c < 4; c++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt-btn' + (rec.answers[item.index] === c ? ' picked' : '');
+        b.textContent = PocketOMR.CHOICES[c];
+        b.addEventListener('click', () => updateRecordAnswer(rec.id, item.index, c));
+        r.append(b);
+      }
+      const blankBtn = document.createElement('button');
+      blankBtn.type = 'button';
+      blankBtn.className = 'opt-btn' + (rec.answers[item.index] === -1 ? ' picked' : '');
+      blankBtn.textContent = tr('clearBtn');
+      blankBtn.addEventListener('click', () => updateRecordAnswer(rec.id, item.index, -1));
+      r.append(blankBtn);
+      rows.append(r);
+    }
+  }
+}
+
+function updateRecordAnswer(recordId, qIndex, choice) {
+  const rec = state.records.find(r => r.id === recordId);
+  if (!rec) return;
+  rec.answers[qIndex] = choice;
+  const g = PocketOMR.gradeAnswers(rec.answers, state.exam.answerKey, state.exam.maxScore);
+  Object.assign(rec, g);
+  rebuildGradedAssets(rec);
+  saveState();
+  renderLastScanCard();
+  renderClassPanel();
+  if (detailDialog.open && activeRecordId === recordId) renderDetailModal(rec);
+}
+
+el('lastSeatInput').addEventListener('change', () => {
+  const rec = state.records.find(r => r.id === lastScanRecordId);
+  if (!rec) return;
+  const digits = el('lastSeatInput').value.replace(/\D/g, '').slice(0, 3);
+  const nextSeat = digits ? digits.padStart(2, '0') : '';
+  if (nextSeat && state.records.some(r => r.id !== rec.id && r.seat === nextSeat)) {
+    el('lastSeatInput').value = rec.seat;
+    showToast(tr('seatDuplicateToast', { seat: nextSeat }));
+    return;
+  }
+  rec.seat = nextSeat;
+  el('lastSeatInput').value = rec.seat;
+  saveState();
+  renderClassPanel();
+});
+
+el('btnUpdateDup').addEventListener('click', () => {
+  if (!pendingDuplicate) return;
+  commitScan(pendingDuplicate.scanResult, true);
+});
+el('btnSkipDup').addEventListener('click', () => {
+  pendingDuplicate = null;
+  el('dupActionRow').hidden = true;
+  lastLockedSig = '';
+  setStatus(tr('statusSearching'));
+});
+el('btnLastDetail').addEventListener('click', () => {
+  const rec = state.records.find(r => r.id === lastScanRecordId);
+  if (rec) openDetailModal(rec);
+});
+
+// Sound toggle
+el('btnSound').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
+  el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+  saveState();
+});
+
+// Pure AR viewport renderer (never mutates records or triggers duplicate checks)
+function renderScanViewport(sourceCanvas, result, scale, isKeyScan) {
+  const W = sourceCanvas.width;
+  const H = sourceCanvas.height;
+  const view = el('scanCanvas');
+  view.width = W;
+  view.height = H;
+  const vctx = view.getContext('2d');
+  vctx.drawImage(sourceCanvas, 0, 0, W, H);
+  if (!result || !result.found) return;
+
+  vctx.save();
+  vctx.strokeStyle = result.isKey ? '#225444' : '#189e5c';
+  vctx.lineWidth = Math.max(3, W * 0.004);
+  vctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const p = result.corners[i];
+    const vx = p.x / scale, vy = p.y / scale;
+    if (i === 0) vctx.moveTo(vx, vy);
+    else vctx.lineTo(vx, vy);
+  }
+  vctx.closePath();
+  vctx.stroke();
+  vctx.restore();
+
+  const grade = PocketOMR.gradeAnswers(result.answers, state.exam.answerKey, state.exam.maxScore);
+  if (!result.isKey && !isKeyScan) {
+    PocketOMR.drawARMarks(vctx, result.layout, grade, result.Hinv, 1 / scale, 1 / scale);
+  }
+}
+
+// Live Camera + 2-frame Consensus Engine
+function processCanvasFrame(sourceCanvas, isLive, isKeyScan, extraOpts) {
+  const W = sourceCanvas.width;
+  const H = sourceCanvas.height;
+  // Working downscale max width 760 for snappy pure-JS scanning
+  const maxW = 760;
+  const scale = W > maxW ? maxW / W : 1;
+  const rw = Math.round(W * scale);
+  const rh = Math.round(H * scale);
+  const work = document.createElement('canvas');
+  work.width = rw;
+  work.height = rh;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  wctx.drawImage(sourceCanvas, 0, 0, rw, rh);
+  const imgData = wctx.getImageData(0, 0, rw, rh);
+
+  const result = PocketOMR.analyzeImageData(imgData.data, rw, rh, state.exam.numQ, true);
+  renderScanViewport(sourceCanvas, result, scale, isKeyScan);
+  if (!isLive) setGuideVisible(false);
+
+  if (!result.found) {
+    consensusSig = '';
+    consensusCount = 0;
+    if (!isLive) {
+      setStatus(tr('statusNotFound'), 'bad');
+      playChime('warn');
+    } else {
+      setStatus(tr('statusSearching'));
+    }
+    return false;
+  }
+
+  if (isKeyScan) {
+    result.isKey = true;
+    commitScan(result, true, extraOpts);
+    return true;
+  }
+
+  if (!isLive) {
+    commitScan(result, Boolean(extraOpts?.allowOverwrite), extraOpts);
+    return true;
+  }
+
+  // Live 2-frame consensus lock
+  const sig = (result.seat || 'NOSEAT') + ':' + result.answers.join(',');
+  const now = performance.now();
+  if (sig === lastLockedSig && now - lastLockedAt < 2400) {
+    return true;
+  }
+  if (sig === consensusSig) {
+    consensusCount++;
+  } else {
+    consensusSig = sig;
+    consensusCount = 1;
+  }
+  if (consensusCount >= 2) {
+    lastLockedSig = sig;
+    lastLockedAt = now;
+    consensusCount = 0;
+    commitScan(result, false, extraOpts);
+  } else {
+    setStatus(tr('statusLocking', { n: consensusCount }));
+  }
+  return true;
+}
+
+function stopCamera() {
+  isCameraActive = false;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  if (cameraStream) {
+    for (const track of cameraStream.getTracks()) track.stop();
+    cameraStream = null;
+  }
+  const vid = el('cameraVideo');
+  vid.srcObject = null;
+  el('btnToggleCam').textContent = tr('startCamera');
+  setGuideVisible(!lastScanRecordId);
+}
+
+async function startCamera() {
+  if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+    el('camNotice').textContent = tr('camHttpWarn');
+    setStatus(tr('camHttpWarn'), 'warn');
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    el('camNotice').textContent = tr('camFallback');
+    setStatus(tr('camFallback'), 'warn');
+    return;
+  }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    const vid = el('cameraVideo');
+    vid.srcObject = cameraStream;
+    await vid.play();
+    isCameraActive = true;
+    consensusSig = '';
+    consensusCount = 0;
+    setGuideVisible(true);
+    el('btnToggleCam').textContent = tr('stopCamera');
+    setStatus(tr('statusSearching'));
+
+    const grab = document.createElement('canvas');
+    const gctx = grab.getContext('2d');
+    const loop = ts => {
+      if (!isCameraActive) return;
+      if (ts - lastFrameTime > 170 && vid.readyState >= 2 && vid.videoWidth > 0) {
+        lastFrameTime = ts;
+        grab.width = vid.videoWidth;
+        grab.height = vid.videoHeight;
+        gctx.drawImage(vid, 0, 0);
+        processCanvasFrame(grab, true, false);
+      }
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+  } catch (err) {
+    const msg = err?.name === 'NotAllowedError' ? tr('camPermissionDenied') : tr('camFallback');
+    el('camNotice').textContent = msg;
+    setStatus(msg, 'warn');
+  }
+}
+
+el('btnToggleCam').addEventListener('click', () => {
+  if (isCameraActive) stopCamera();
+  else startCamera();
+});
+
+// Static photo upload fallback (grading & teacher KEY scan)
+function handlePhotoFile(file, isKeyScan) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const maxDim = 1400;
+      const sc = Math.max(img.width, img.height) > maxDim ? maxDim / Math.max(img.width, img.height) : 1;
+      c.width = Math.round(img.width * sc);
+      c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (isCameraActive) stopCamera();
+      switchTab('scan');
+      processCanvasFrame(c, false, isKeyScan);
+    };
+    img.setAttribute('src', reader.result);
+  };
+  reader.readAsDataURL(file);
+}
+el('photoInput').addEventListener('change', e => {
+  handlePhotoFile(e.target.files?.[0], false);
+  e.target.value = '';
+});
+el('keyPhotoInput').addEventListener('change', e => {
+  handlePhotoFile(e.target.files?.[0], true);
+  e.target.value = '';
+});
+
+// Realistic Sample / Demo Mode (feeds real synthetic tilted/shadowed frames through PocketOMR!)
+function buildDemoStudent(idx, seatOffset) {
+  const key = state.exam.answerKey;
+  const n = state.exam.numQ;
+  const seat = Math.min(99, (seatOffset || 0) + (idx % 5) + 1);
+  const ans = key.slice();
+  const trapQ = Math.min(n - 1, Math.floor(n * 0.5)); // deliberate class misconception question
+  const trapChoice = (key[trapQ] + 1) % 4;
+
+  let ink = '#2d3134'; // 2B graphite
+  let upsideDown = false;
+  if (idx % 5 === 0) {
+    // High score + 1 deliberate ambiguous smudge for immediate Quick Review demo!
+    if (n > 2) ans[2] = [[key[2], 0.55], [(key[2] + 2) % 4, 0.52]];
+  } else if (idx % 5 === 1) {
+    // Common misconception + one careless miss
+    ans[trapQ] = trapChoice;
+    ans[0] = (key[0] + 2) % 4;
+    ink = '#233b6e'; // blue ballpoint pen
+  } else if (idx % 5 === 2) {
+    // Common misconception + blank last question + 180° upside-down test!
+    ans[trapQ] = trapChoice;
+    ans[n - 1] = -1;
+    upsideDown = true;
+  } else if (idx % 5 === 3) {
+    // Common misconception + 2 misses
+    ans[trapQ] = trapChoice;
+    if (n > 1) ans[1] = (key[1] + 3) % 4;
+    if (n > 4) ans[4] = (key[4] + 1) % 4;
+    ink = '#24292c';
+  } else {
+    // Perfect paper!
+  }
+  return { seatNum: seat, filledAnswers: ans, inkColor: ink, upsideDown };
+}
+
+el('btnDemoOne').addEventListener('click', () => {
+  if (isCameraActive) stopCamera();
+  const hasReal = state.records.some(r => !r.isDemo);
+  const offset = hasReal ? 90 : 0;
+  const spec = buildDemoStudent(demoCounter++, offset);
+  const frame = PocketSheet.generateSyntheticExamFrame({
+    numQ: state.exam.numQ,
+    seatNum: spec.seatNum,
+    title: state.exam.title,
+    seatWord: tr('seatWord'),
+    nameWord: tr('nameWord'),
+    filledAnswers: spec.filledAnswers,
+    inkColor: spec.inkColor,
+    upsideDown: spec.upsideDown,
+    shadow: true
+  });
+  processCanvasFrame(frame, false, false, { isDemo: true, allowOverwrite: true });
+  if (hasReal) showToast(tr('demoProtectedToast', { range: String(spec.seatNum).padStart(2, '0') }));
+});
+
+el('btnDemoBatch').addEventListener('click', () => {
+  if (isCameraActive) stopCamera();
+  const hasReal = state.records.some(r => !r.isDemo);
+  const offset = hasReal ? 90 : 0;
+  let lastFrame = null;
+  let lastRes = null;
+  let lastScale = 1;
+  for (let i = 0; i < 5; i++) {
+    const spec = buildDemoStudent(i, offset);
+    const frame = PocketSheet.generateSyntheticExamFrame({
+      numQ: state.exam.numQ,
+      seatNum: spec.seatNum,
+      title: state.exam.title,
+      seatWord: tr('seatWord'),
+      nameWord: tr('nameWord'),
+      filledAnswers: spec.filledAnswers,
+      inkColor: spec.inkColor,
+      upsideDown: spec.upsideDown,
+      shadow: true
+    });
+    const maxW = 760;
+    const scale = frame.width > maxW ? maxW / frame.width : 1;
+    const work = document.createElement('canvas');
+    work.width = Math.round(frame.width * scale);
+    work.height = Math.round(frame.height * scale);
+    work.getContext('2d').drawImage(frame, 0, 0, work.width, work.height);
+    const imgData = work.getContext('2d').getImageData(0, 0, work.width, work.height);
+    const res = PocketOMR.analyzeImageData(imgData.data, work.width, work.height, state.exam.numQ, true);
+    if (res.found) {
+      commitScan(res, true, { isDemo: true });
+      lastFrame = frame;
+      lastRes = res;
+      lastScale = scale;
+    }
+  }
+  demoCounter = Math.max(demoCounter, 5);
+  if (lastFrame && lastRes) {
+    renderScanViewport(lastFrame, lastRes, lastScale, false);
+    setGuideVisible(false);
+  }
+  renderClassPanel();
+  if (hasReal) {
+    showToast(tr('demoProtectedToast', { range: '91–95' }));
+  } else {
+    showToast(tr('statCount') + ': ' + state.records.length);
+  }
+});
+
+// Class Panel: Stats + Error Heatmap + Student Table
+function renderClassPanel() {
+  const recs = state.records;
+  updateClassBadge();
+  el('statCountVal').textContent = String(recs.length);
+  if (!recs.length) {
+    el('statAvgVal').textContent = '—';
+    el('statHighVal').textContent = '—';
+    el('statLowVal').textContent = '—';
+    el('statReviewVal').textContent = '0';
+  } else {
+    const scores = recs.map(r => r.score);
+    const avg = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+    el('statAvgVal').textContent = String(avg);
+    el('statHighVal').textContent = String(Math.max(...scores));
+    el('statLowVal').textContent = String(Math.min(...scores));
+    el('statReviewVal').textContent = String(recs.reduce((a, r) => a + (r.ambig || 0), 0));
+  }
+
+  // Error Heatmap sorted worst-first so teachers spot top misconceptions immediately
+  const hm = el('heatmapList');
+  hm.replaceChildren();
+  if (!recs.length) {
+    const p = document.createElement('p');
+    p.className = 'hint-text';
+    p.textContent = tr('heatmapEmpty');
+    hm.append(p);
+  } else {
+    const rows = [];
+    for (let q = 0; q < state.exam.numQ; q++) {
+      let ok = 0, bad = 0, amb = 0;
+      const dist = [0, 0, 0, 0, 0]; // A,B,C,D,blank
+      for (const r of recs) {
+        const it = r.items[q];
+        if (!it) continue;
+        if (it.verdict === 'ok') { ok++; dist[it.given]++; }
+        else if (it.verdict === 'ambig') { amb++; }
+        else if (it.verdict === 'blank') { bad++; dist[4]++; }
+        else { bad++; if (it.given >= 0 && it.given < 4) dist[it.given]++; }
+      }
+      const total = Math.max(1, recs.length);
+      const errRate = (bad + amb) / total;
+      // Find top wrong choice
+      let topWrongIdx = -1, topWrongCount = 0;
+      for (let c = 0; c < 4; c++) {
+        if (c === state.exam.answerKey[q]) continue;
+        if (dist[c] > topWrongCount) { topWrongCount = dist[c]; topWrongIdx = c; }
+      }
+      rows.push({ q, ok, bad, amb, total, errRate, dist, topWrongIdx, topWrongCount });
+    }
+    rows.sort((a, b) => b.errRate - a.errRate || a.q - b.q);
+    for (const r of rows) {
+      const card = document.createElement('div');
+      card.className = 'heat-row';
+      const top = document.createElement('div');
+      top.className = 'heat-top';
+      const title = document.createElement('strong');
+      title.textContent = `Q${r.q + 1} · ${tr('tabKey')} ${PocketOMR.CHOICES[state.exam.answerKey[r.q]]}`;
+      const rate = document.createElement('span');
+      rate.textContent = `${Math.round((r.ok / r.total) * 100)}% ${tr('correctLabel')} (${r.ok}/${r.total})`;
+      top.append(title, rate);
+
+      const bar = document.createElement('div');
+      bar.className = 'heat-bar';
+      const okSeg = document.createElement('div');
+      okSeg.className = 'seg-ok';
+      okSeg.style.width = `${(r.ok / r.total) * 100}%`;
+      const badSeg = document.createElement('div');
+      badSeg.className = 'seg-bad';
+      badSeg.style.width = `${(r.bad / r.total) * 100}%`;
+      const ambSeg = document.createElement('div');
+      ambSeg.className = 'seg-amb';
+      ambSeg.style.width = `${(r.amb / r.total) * 100}%`;
+      bar.append(okSeg, badSeg, ambSeg);
+
+      const meta = document.createElement('div');
+      meta.className = 'heat-meta';
+      const distText = document.createElement('span');
+      distText.dir = 'ltr';
+      distText.textContent = `A:${r.dist[0]}  B:${r.dist[1]}  C:${r.dist[2]}  D:${r.dist[3]}  —:${r.dist[4]}`;
+      meta.append(distText);
+      if (r.topWrongCount > 0) {
+        const trap = document.createElement('span');
+        trap.className = 'trap-badge';
+        trap.textContent = tr('heatmapMisconception', {
+          opt: PocketOMR.CHOICES[r.topWrongIdx],
+          pct: Math.round((r.topWrongCount / r.total) * 100)
+        });
+        meta.append(trap);
+      }
+      card.append(top, bar, meta);
+      hm.append(card);
+    }
+  }
+
+  // Student list
+  const list = el('studentList');
+  list.replaceChildren();
+  const sorted = recs.slice().sort((a, b) => {
+    if (sortMode === 'score') return b.score - a.score || (a.seat || '').localeCompare(b.seat || '');
+    return (a.seat || 'zz').localeCompare(b.seat || 'zz', undefined, { numeric: true });
+  });
+  for (const r of sorted) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'student-row';
+    const left = document.createElement('div');
+    left.className = 's-left';
+    const pill = document.createElement('span');
+    pill.className = 'seat-pill';
+    pill.textContent = r.seat ? '#' + r.seat : tr('unassignedSeat');
+    const info = document.createElement('div');
+    const meta = document.createElement('span');
+    meta.className = 's-meta';
+    meta.textContent = `${tr('correctLabel')} ${r.correct}/${state.exam.numQ}`;
+    info.append(meta);
+    left.append(pill, info);
+    if (r.ambig > 0) {
+      const fl = document.createElement('span');
+      fl.className = 'flag-dot';
+      fl.textContent = `? ${r.ambig}`;
+      left.append(fl);
+    }
+    const sc = document.createElement('span');
+    sc.className = 's-score' + (r.score < r.maxScore * 0.6 ? ' low' : '');
+    sc.dir = 'ltr';
+    sc.textContent = String(r.score);
+    btn.append(left, sc);
+    btn.addEventListener('click', () => openDetailModal(r));
+    list.append(btn);
+  }
+}
+
+el('btnSortSeat').addEventListener('click', () => {
+  sortMode = 'seat';
+  el('btnSortSeat').classList.add('active');
+  el('btnSortScore').classList.remove('active');
+  renderClassPanel();
+});
+el('btnSortScore').addEventListener('click', () => {
+  sortMode = 'score';
+  el('btnSortScore').classList.add('active');
+  el('btnSortSeat').classList.remove('active');
+  renderClassPanel();
+});
+
+// CSV Export (UTF-8 BOM so Excel opens Traditional Chinese cleanly)
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+el('btnExportCsv').addEventListener('click', () => {
+  if (!state.records.length) { showToast(tr('noRecordsToast')); return; }
+  const qHeaders = [];
+  for (let i = 0; i < state.exam.numQ; i++) qHeaders.push('Q' + (i + 1));
+  const header = ['Seat', 'Score', 'MaxScore', 'Correct', 'Wrong', 'Blank', 'Unclear', ...qHeaders, 'GradedAt'];
+  const csvEsc = v => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+  const rows = [header.map(csvEsc).join(',')];
+  const sorted = state.records.slice().sort((a, b) => (a.seat || 'zz').localeCompare(b.seat || 'zz', undefined, { numeric: true }));
+  for (const r of sorted) {
+    const qVals = r.answers.map(a => (a >= 0 ? PocketOMR.CHOICES[a] : (a === -1 ? '' : '?')));
+    rows.push([r.seat || '', r.score, r.maxScore, r.correct, r.wrong, r.blank, r.ambig, ...qVals, r.gradedAt].map(csvEsc).join(','));
+  }
+  const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const safeName = (state.exam.title || 'pocket-omr').replace(/[^\w\u4e00-\u9fff-]+/g, '_');
+  triggerDownload(url, safeName + '_scores.csv');
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  showToast(tr('csvExportedToast'));
+});
+
+el('btnBackupJson').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ schemaVersion: SCHEMA_VERSION, exam: state.exam, records: state.records }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, 'pocket-omr-backup.json');
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+
+el('restoreJsonInput').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (!parsed || parsed.schemaVersion !== SCHEMA_VERSION || !parsed.exam || !Array.isArray(parsed.records)) {
+        showToast(tr('invalidBackupToast'));
+        return;
+      }
+      const numQ = [5, 10, 15, 20].includes(Number(parsed.exam.numQ)) ? Number(parsed.exam.numQ) : 10;
+      const key = Array.isArray(parsed.exam.answerKey) && parsed.exam.answerKey.length === numQ
+        ? parsed.exam.answerKey.map(v => (v >= 0 && v < 4 ? v : 0))
+        : defaultKeyFor(numQ);
+      const cleanRecords = parsed.records
+        .filter(r => r && typeof r.id === 'string' && Array.isArray(r.answers))
+        .map(r => {
+          const answers = r.answers.slice(0, numQ).map(a => (a >= -2 && a <= 3 ? a : -1));
+          while (answers.length < numQ) answers.push(-1);
+          return {
+            id: r.id,
+            seat: String(r.seat || '').slice(0, 6),
+            answers,
+            gradedAt: typeof r.gradedAt === 'string' ? r.gradedAt : new Date().toISOString(),
+            gradedDate: typeof r.gradedDate === 'string' ? r.gradedDate : '',
+            flipped: Boolean(r.flipped),
+            isDemo: Boolean(r.isDemo),
+            thumb: typeof r.thumb === 'string' ? r.thumb : ''
+          };
+        });
+
+      undoSnapshot = {
+        exam: { ...state.exam, answerKey: state.exam.answerKey.slice() },
+        records: state.records.slice()
+      };
+      state.exam = {
+        title: String(parsed.exam.title || DEFAULT_EXAM.title).slice(0, 40),
+        numQ,
+        maxScore: Math.max(5, Math.min(1000, Number(parsed.exam.maxScore) || 100)),
+        answerKey: key
+      };
+      state.records = cleanRecords;
+      lastScanRecordId = cleanRecords.length ? cleanRecords[cleanRecords.length - 1].id : null;
+      currentWarpCache.clear();
+      regradeAllRecords();
+      saveState();
+      updateExamSpecBar();
+      renderAnswerKey();
+      renderClassPanel();
+      renderPrintPreview();
+      showToast(tr('restoredBackupToast', { n: state.records.length }), true);
+    } catch {
+      showToast(tr('invalidBackupToast'));
+    }
+  };
+  reader.readAsText(file);
+});
+
+el('btnClearAll').addEventListener('click', () => {
+  if (!state.records.length) { showToast(tr('noRecordsToast')); return; }
+  undoSnapshot = { records: state.records.slice(), exam: null };
+  state.records = [];
+  lastScanRecordId = null;
+  saveState();
+  renderLastScanCard();
+  renderClassPanel();
+  if (!isCameraActive) drawIdleViewport();
+  showToast(tr('clearedToast'), true);
+});
+
+el('toastUndoBtn').addEventListener('click', () => {
+  if (!undoSnapshot) return;
+  if (undoSnapshot.exam) {
+    state.exam = undoSnapshot.exam;
+    updateExamSpecBar();
+    renderAnswerKey();
+    renderPrintPreview();
+  }
+  state.records = undoSnapshot.records;
+  undoSnapshot = null;
+  saveState();
+  renderLastScanCard();
+  renderClassPanel();
+  hideToast();
+  showToast(tr('restoredToast'));
+});
+
+// Student Detail & Parent Card Modal
+function drawParentCard(rec, imgObj) {
+  const target = el('parentCardCanvas');
+  const card = PocketSheet.renderParentCardCanvas(
+    { ...rec, gradedImg: imgObj || null },
+    state.exam,
+    {
+      seat: tr('seatWord'),
+      unassigned: tr('unassignedSeat'),
+      correct: tr('correctLabel'),
+      wrong: tr('wrongLabel'),
+      blank: tr('blankLabel'),
+      ambig: tr('ambigLabel'),
+      review: tr('reviewLabel'),
+      perfect: tr('perfectLabel'),
+      privacyNote: tr('privacyCardNote')
+    }
+  );
+  const ctx = target.getContext('2d');
+  ctx.clearRect(0, 0, target.width, target.height);
+  ctx.drawImage(card, 0, 0);
+}
+
+function renderDetailModal(rec) {
+  activeRecordId = rec.id;
+  el('detailMeta').textContent = `${rec.seat ? '#' + rec.seat : tr('unassignedSeat')} · ${rec.score} / ${rec.maxScore}`;
+
+  const cachedEntry = currentWarpCache.get(rec.id);
+  const cachedCanvas = cachedEntry?.gradedCanvas || null;
+  if (cachedCanvas) {
+    drawParentCard(rec, cachedCanvas);
+  } else if (rec.thumb) {
+    const img = new Image();
+    img.onload = () => drawParentCard(rec, img);
+    img.setAttribute('src', rec.thumb);
+  } else {
+    drawParentCard(rec, null);
+  }
+
+  const grid = el('detailGrid');
+  grid.replaceChildren();
+  for (let i = 0; i < state.exam.numQ; i++) {
+    const item = rec.items[i];
+    const row = document.createElement('div');
+    row.className = 'key-row status-' + (item?.verdict === 'ok' ? 'ok' : item?.verdict === 'ambig' ? 'ambig' : 'wrong');
+    const qn = document.createElement('span');
+    qn.className = 'qnum';
+    qn.textContent = 'Q' + (i + 1);
+    row.append(qn);
+    for (let c = 0; c < 4; c++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt-btn' + (rec.answers[i] === c ? ' picked' : '');
+      btn.textContent = PocketOMR.CHOICES[c];
+      btn.addEventListener('click', () => updateRecordAnswer(rec.id, i, c));
+      row.append(btn);
+    }
+    const blankBtn = document.createElement('button');
+    blankBtn.type = 'button';
+    blankBtn.className = 'opt-btn' + (rec.answers[i] === -1 ? ' picked' : '');
+    blankBtn.textContent = '—';
+    blankBtn.setAttribute('aria-label', tr('clearBtn'));
+    blankBtn.title = tr('clearBtn');
+    blankBtn.addEventListener('click', () => updateRecordAnswer(rec.id, i, -1));
+    row.append(blankBtn);
+    const tag = document.createElement('span');
+    tag.className = 'ans-tag';
+    tag.textContent = PocketOMR.CHOICES[state.exam.answerKey[i]];
+    row.append(tag);
+    grid.append(row);
+  }
+}
+
+function openDetailModal(rec) {
+  renderDetailModal(rec);
+  detailDialog.showModal();
+}
+
+el('btnDownloadCard').addEventListener('click', () => {
+  const rec = state.records.find(r => r.id === activeRecordId);
+  if (!rec) return;
+  const dataUrl = el('parentCardCanvas').toDataURL('image/png');
+  triggerDownload(dataUrl, `pocket-omr_seat_${rec.seat || 'card'}.png`);
+  showToast(tr('cardSavedToast'));
+});
+
+el('btnShareCard').addEventListener('click', async () => {
+  const rec = state.records.find(r => r.id === activeRecordId);
+  if (!rec) return;
+  const canvas = el('parentCardCanvas');
+  if (navigator.canShare && canvas.toBlob) {
+    canvas.toBlob(async blob => {
+      if (!blob) return;
+      const file = new File([blob], `pocket-omr_seat_${rec.seat || 'card'}.png`, { type: 'image/png' });
+      try {
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: `${state.exam.title} #${rec.seat || ''}` });
+          return;
+        }
+      } catch { /* fallback to download */ }
+      el('btnDownloadCard').click();
+    }, 'image/png');
+  } else {
+    el('btnDownloadCard').click();
+  }
+});
+
+el('btnDeleteRecord').addEventListener('click', () => {
+  if (!activeRecordId) return;
+  const target = state.records.find(r => r.id === activeRecordId);
+  if (!target) return;
+  undoSnapshot = { records: state.records.slice(), exam: null };
+  const seatDisp = target.seat || '--';
+  state.records = state.records.filter(r => r.id !== activeRecordId);
+  if (lastScanRecordId === activeRecordId) lastScanRecordId = null;
+  saveState();
+  detailDialog.close();
+  renderLastScanCard();
+  renderClassPanel();
+  showToast(tr('deletedRecordToast', { seat: seatDisp }), true);
+});
+
+// Print Strip Generator Panel
+function currentPrintOpts() {
+  return {
+    numQ: state.exam.numQ,
+    title: state.exam.title,
+    startSeat: Math.max(1, Math.min(99, Number(el('printStartInput').value) || 1)),
+    totalStrips: Number(el('printCountSelect').value) || 8,
+    blankSeats: el('printBlankCheck').checked,
+    includeKey: el('printKeyCheck').checked,
+    answerKey: state.exam.answerKey,
+    sheetHeader: tr('printSheetHeader') + ' · ' + state.exam.title,
+    scaleNote: tr('printScaleNote'),
+    keyLabel: tr('printKeyLabel'),
+    seatWord: tr('seatWord'),
+    nameWord: tr('nameWord'),
+    hintText: tr('printHintText', { n: state.exam.numQ })
+  };
+}
+
+function renderPrintPreview() {
+  const c = el('printPreviewCanvas');
+  const ctx = c.getContext('2d');
+  const opts = currentPrintOpts();
+  ctx.clearRect(0, 0, c.width, c.height);
+  PocketSheet.drawStrip(ctx, 0, 0, PocketOMR.PX_PER_MM, {
+    numQ: opts.numQ,
+    seatNum: opts.blankSeats ? 0 : opts.startSeat,
+    isKey: false,
+    title: opts.title,
+    seatWord: opts.seatWord,
+    nameWord: opts.nameWord,
+    hintText: opts.hintText,
+    cutLine: true
+  });
+}
+
+for (const id of ['printStartInput', 'printCountSelect', 'printBlankCheck', 'printKeyCheck']) {
+  el(id).addEventListener('change', renderPrintPreview);
+}
+
+el('btnDownloadPdf').addEventListener('click', () => {
+  const opts = currentPrintOpts();
+  const blob = PocketSheet.generateA4PdfBlob(opts);
+  const url = URL.createObjectURL(blob);
+  const safeName = (opts.title || 'pocket-omr').replace(/[^\w\u4e00-\u9fff-]+/g, '_');
+  triggerDownload(url, `${safeName}_A4_8up.pdf`);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  showToast(tr('pdfSavedToast'));
+});
+
+el('btnDownloadPng').addEventListener('click', () => {
+  const opts = currentPrintOpts();
+  const dataUrl = PocketSheet.generateHeaderStripDataURL({
+    numQ: opts.numQ,
+    seatNum: opts.blankSeats ? 0 : opts.startSeat,
+    title: opts.title,
+    seatWord: opts.seatWord,
+    nameWord: opts.nameWord,
+    hintText: opts.hintText
+  });
+  const safeName = (opts.title || 'pocket-omr').replace(/[^\w\u4e00-\u9fff-]+/g, '_');
+  triggerDownload(dataUrl, `${safeName}_header_strip.png`);
+  showToast(tr('pngSavedToast'));
+});
+
+// Boot
+translateUI();
+drawIdleViewport();
+updateClassBadge();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.setAttribute('href', location.pathname);
+  link.download = 'pocket-omr-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = (messages[document.documentElement.lang] || messages.en).download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

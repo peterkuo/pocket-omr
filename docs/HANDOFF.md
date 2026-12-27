@@ -86,3 +86,7 @@ node tools/preview.mjs
   - `node --test tools/verify.mjs`：**18/18 PASS**
   - `stability-lint pocket-omr`：**PASS（0 error, 0 warn）**
   - `stability-smoke pocket-omr`：**PASS（5/5 gates）**
+
+## Wave 3 回補（v003）
+- 2026-12-27：補齊全域 `[hidden] { display: none !important; }`（R105/R143）；移除 `#btnUpdateDup` 之靜態 `data-text="updateExisting"` 並於 `applyLanguage()` 動態帶入座號或去除 `{seat}`，消除 `unreplaced-placeholders`；同步 `index.html` 頁首版號至 `v003 · Beta`、重建 `offline.html` 並封存 `history/v002.html`。
+- 驗收：`tools/verify.mjs` 18/18 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 PASS。

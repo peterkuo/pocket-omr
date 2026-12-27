@@ -249,6 +249,9 @@ function translateUI() {
   el('btnToggleCam').textContent = isCameraActive ? tr('stopCamera') : tr('startCamera');
   el('btnSound').textContent = soundEnabled ? tr('soundOn') : tr('soundOff');
   el('btnSound').setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+  el('btnUpdateDup').textContent = pendingDuplicate?.scanResult
+    ? tr('updateExisting', { seat: pendingDuplicate.scanResult.seat })
+    : tr('updateExisting').replace(/\s*#?\{seat\}/g, '').trim();
   updateExamSpecBar();
   updatePointsPerQLabel();
   renderAnswerKey();
